@@ -58,8 +58,11 @@ def call(name, **args):
     return {
         "content": "",
         "tool_calls": [
-            {"id": f"c-{name}", "type": "function",
-             "function": {"name": name, "arguments": json.dumps(args)}}
+            {
+                "id": f"c-{name}",
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(args)},
+            }
         ],
     }
 

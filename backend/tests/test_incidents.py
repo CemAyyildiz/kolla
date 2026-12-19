@@ -12,7 +12,11 @@ from .conftest import T0, jpeg
 
 def make(db, camera, severity, place="Koridor"):
     return incidents.create_incident(
-        db, camera=camera(place), severity=severity, threat_type="test", summary="s",
+        db,
+        camera=camera(place),
+        severity=severity,
+        threat_type="test",
+        summary="s",
         evidence_jpeg=jpeg(),
     )
 
@@ -158,7 +162,9 @@ def test_counselor_sees_only_finished_incidents_without_frames(client, login, db
 
 def test_only_management_can_close(client, login, db, camera):
     inc = make(db, camera, Severity.MEDIUM)
-    assert client.post(f"/api/incidents/{inc.id}/close", headers=login("guvenlik")).status_code == 403
+    assert (
+        client.post(f"/api/incidents/{inc.id}/close", headers=login("guvenlik")).status_code == 403
+    )
     assert client.post(f"/api/incidents/{inc.id}/close", headers=login("mudur")).status_code == 200
 
 

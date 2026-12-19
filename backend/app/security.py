@@ -16,7 +16,9 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=get_settings().bcrypt_rounds)).decode()
+    return bcrypt.hashpw(
+        password.encode(), bcrypt.gensalt(rounds=get_settings().bcrypt_rounds)
+    ).decode()
 
 
 def verify_password(password: str, hashed: str | None) -> bool:

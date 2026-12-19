@@ -2,6 +2,7 @@
 
 import logging
 import secrets
+import threading
 from datetime import timedelta
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from ..serializers import incident_out
 from . import routing
 
 log = logging.getLogger(__name__)
+_emergency_lock = threading.Lock()
 ALERTING = (Severity.CRITICAL, Severity.MEDIUM, Severity.REVIEW)
 
 
@@ -149,17 +151,22 @@ def call_emergency(db: Session, inc: Incident, user: User) -> Incident:
     """Record that an authorised person started the 112 call. Only the first caller wins."""
     if inc.severity != Severity.CRITICAL:
         raise Conflict("112 çağrısı yalnızca kritik olaylarda başlatılabilir")
-    result = db.execute(
-        update(Incident)
-        .where(Incident.id == inc.id, Incident.emergency_called_at.is_(None))
-        .values(emergency_called_at=clock.now(), emergency_called_by_id=user.id)
-    )
-    if result.rowcount == 0:
-        db.rollback()
-        raise Conflict("112 zaten arandı")
-    add_event(db, inc, "emergency_called", user.full_name, "112 çağrısı başlatıldı (simülasyon)")
-    db.commit()
-    db.refresh(inc)
+    # The conditional UPDATE is what makes this safe across processes; the lock also keeps
+    # concurrent callers in this process from sharing a half-finished transaction.
+    with _emergency_lock:
+        result = db.execute(
+            update(Incident)
+            .where(Incident.id == inc.id, Incident.emergency_called_at.is_(None))
+            .values(emergency_called_at=clock.now(), emergency_called_by_id=user.id)
+        )
+        if result.rowcount == 0:
+            db.rollback()
+            raise Conflict("112 zaten arandı")
+        add_event(
+            db, inc, "emergency_called", user.full_name, "112 çağrısı başlatıldı (simülasyon)"
+        )
+        db.commit()
+        db.refresh(inc)
     publish(inc)
     from .emergency import publish_called
 
