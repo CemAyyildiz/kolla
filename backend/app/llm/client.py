@@ -29,6 +29,7 @@ class Provider:
     base_url: str
     api_key: str
     model: str
+    reasoning_effort: str = ""
 
 
 class LLMClient:
@@ -49,10 +50,17 @@ class LLMClient:
     def from_settings(cls, s: Settings) -> "LLMClient":
         providers = []
         if s.llm_configured:
-            providers.append(Provider(s.llm_base_url, s.llm_api_key, s.llm_model))
+            providers.append(
+                Provider(s.llm_base_url, s.llm_api_key, s.llm_model, s.llm_reasoning_effort)
+            )
         if s.llm_fallback_base_url and s.llm_fallback_model:
             providers.append(
-                Provider(s.llm_fallback_base_url, s.llm_fallback_api_key, s.llm_fallback_model)
+                Provider(
+                    s.llm_fallback_base_url,
+                    s.llm_fallback_api_key,
+                    s.llm_fallback_model,
+                    s.llm_fallback_reasoning_effort,
+                )
             )
         return cls(providers, timeout=s.llm_timeout_s)
 
@@ -83,6 +91,9 @@ class LLMClient:
 
     def _call(self, provider: Provider, messages: list[dict], tools: list[dict] | None) -> dict:
         body: dict = {"model": provider.model, "messages": messages, "temperature": 0.1}
+        if provider.reasoning_effort:
+            # Thinking models can take 30 s+ per turn by default; an alert cannot wait that long.
+            body["reasoning_effort"] = provider.reasoning_effort
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"

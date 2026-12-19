@@ -78,3 +78,17 @@ def test_parse_json_tolerates_fences_and_rejects_junk():
     for junk in ("", None, "no json", "{broken", "[1, 2]"):
         with pytest.raises(LLMError):
             parse_json(junk)
+
+
+def test_reasoning_effort_is_sent_only_when_configured():
+    bodies = []
+
+    def handler(request):
+        bodies.append(request.read())
+        return httpx.Response(200, json=OK)
+
+    transport = httpx.MockTransport(handler)
+    LLMClient([Provider("http://p/v1", "k", "m")], transport=transport).chat([])
+    LLMClient([Provider("http://p/v1", "k", "m", "low")], transport=transport).chat([])
+    assert b"reasoning_effort" not in bodies[0]
+    assert b'"reasoning_effort":"low"' in bodies[1].replace(b" ", b"")

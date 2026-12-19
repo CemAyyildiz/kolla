@@ -30,10 +30,12 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_reasoning_effort: str = ""
     llm_fallback_base_url: str = ""
     llm_fallback_api_key: str = ""
     llm_fallback_model: str = ""
-    llm_timeout_s: float = 30.0
+    llm_fallback_reasoning_effort: str = ""
+    llm_timeout_s: float = 20.0
     agent_max_steps: int = 8
 
     emergency_webhook_url: str = ""
