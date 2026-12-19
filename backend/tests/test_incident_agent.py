@@ -96,6 +96,7 @@ def test_knife_confirmed_twice_becomes_critical_with_package(db, camera):
     assert pkg.delivered_at is not None
     assert pkg.payload["location"].startswith("Koridor")
     assert pkg.payload["contact_name"] == "Kemal Aksoy"
+    assert pkg.payload["contact_phone"] is None
     assert pkg.payload["people_count"] == 2
     assert inc.emergency_called_at is None, "112 must never be called automatically"
     assert len(published(bus.history, "emergency.package")) == 1

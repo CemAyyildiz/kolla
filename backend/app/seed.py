@@ -13,15 +13,17 @@ from .security import hash_password
 
 log = logging.getLogger(__name__)
 
+# Phone numbers are entered by management in the panel; none are seeded so that
+# no alert can ever be sent to a number nobody chose.
 STAFF = [
-    ("guvenlik", "Kemal Aksoy", Role.SECURITY, "0555 000 00 01"),
-    ("mudury", "Zeynep Arslan", Role.VICE_PRINCIPAL, "0555 000 00 02"),
-    ("mudury2", "Emre Şahin", Role.VICE_PRINCIPAL, "0555 000 00 03"),
-    ("mudur", "Ayşe Demir", Role.PRINCIPAL, "0555 000 00 04"),
+    ("guvenlik", "Kemal Aksoy", Role.SECURITY, None),
+    ("mudury", "Zeynep Arslan", Role.VICE_PRINCIPAL, None),
+    ("mudury2", "Emre Şahin", Role.VICE_PRINCIPAL, None),
+    ("mudur", "Ayşe Demir", Role.PRINCIPAL, None),
     ("rehber", "Selin Aydın", Role.COUNSELOR, None),
     ("ilce", "Hakan Yıldız", Role.DISTRICT, None),
-    ("ogretmen1", "Murat Kaya", Role.DUTY_TEACHER, "0555 000 00 05"),
-    ("ogretmen2", "Elif Çelik", Role.DUTY_TEACHER, "0555 000 00 06"),
+    ("ogretmen1", "Murat Kaya", Role.DUTY_TEACHER, None),
+    ("ogretmen2", "Elif Çelik", Role.DUTY_TEACHER, None),
 ]
 LOCATIONS = [
     ("Giriş", "A blok, zemin kat, ana kapı"),

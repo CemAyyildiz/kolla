@@ -47,6 +47,13 @@ def test_nothing_is_sent_when_twilio_is_not_configured(db, camera, user):
     assert notify.notify_duty_teacher(inc, user("ogretmen1"))["whatsapp"] == "not_configured"
 
 
+@pytest.fixture(autouse=True)
+def phones(db, user):
+    for i, name in enumerate(("guvenlik", "mudury", "mudury2", "mudur", "ogretmen1"), start=1):
+        user(name).phone = f"0555 000 00 0{i}"
+    db.commit()
+
+
 def test_duty_teacher_gets_location_and_task_link_but_no_image(db, camera, user, twilio):
     inc = incidents.create_incident(
         db,
