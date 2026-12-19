@@ -183,6 +183,8 @@ def add_staff(body: NewStaff, db: Session = Depends(get_db), _: User = Depends(m
     raw = body.phone.strip()
     if raw and notify.normalize_phone(raw) is None:
         raise HTTPException(422, "Geçerli bir cep telefonu girin (05XX XXX XX XX)")
+    if body.password and body.role == Role.DUTY_TEACHER:
+        raise HTTPException(422, "Nöbetçi öğretmen giriş yapmaz; parola vermeyin")
     if body.password and len(body.password) < 8:
         raise HTTPException(422, "Parola en az 8 karakter olmalı")
     user = User(

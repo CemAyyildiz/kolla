@@ -286,7 +286,7 @@ export function DutyShiftsPanel() {
 }
 
 const STAFF_ROLES = ["security", "duty_teacher", "vice_principal", "principal"] as const;
-const EMPTY_STAFF = { username: "", full_name: "", role: "duty_teacher", phone: "", password: "" };
+const EMPTY_STAFF = { username: "", full_name: "", role: "security", phone: "", password: "" };
 
 export function StaffPanel() {
   const { data, loading, error, reload, setData } = useLoad(() => api.staff(), []);
@@ -374,7 +374,9 @@ export function StaffPanel() {
         className="staff-form"
         onSubmit={async (e) => {
           e.preventDefault();
-          const res = await run("add", () => api.addStaff(form));
+          const res = await run("add", () =>
+            api.addStaff(form.role === "duty_teacher" ? { ...form, password: "" } : form),
+          );
           if (res) {
             setData((prev) => [...(prev ?? []), res]);
             setForm(EMPTY_STAFF);
@@ -391,7 +393,11 @@ export function StaffPanel() {
           </select>
         </label>
         <label>Telefon<input type="tel" value={form.phone} onChange={set("phone")} placeholder="05XX XXX XX XX" /></label>
-        <label>Parola (yalnız bildirim için boş bırakın)<input type="password" minLength={8} value={form.password} onChange={set("password")} autoComplete="new-password" /></label>
+        {form.role === "duty_teacher" ? (
+          <p className="muted">Nöbetçi öğretmen giriş yapmaz; görevi WhatsApp'tan gelen bağlantıyla açar.</p>
+        ) : (
+          <label>Parola (giriş için, en az 8 karakter)<input type="password" minLength={8} value={form.password} onChange={set("password")} autoComplete="new-password" /></label>
+        )}
         <Button type="submit" variant="primary" busy={busy === "add"}>Ekle</Button>
       </form>
     </Card>

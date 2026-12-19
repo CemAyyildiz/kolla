@@ -63,3 +63,15 @@ def test_staff_with_incident_history_or_self_cannot_be_deleted(client, login, db
         client.delete(f"/api/management/staff/{user('mudur').id}", headers=headers).status_code
         == 409
     )
+
+
+def test_duty_teacher_gets_no_password(client, login):
+    body = {
+        "username": "ogr3",
+        "full_name": "Öğretmen",
+        "role": "duty_teacher",
+        "password": "parola-12345",
+    }
+    assert (
+        client.post("/api/management/staff", json=body, headers=login("mudur")).status_code == 422
+    )
