@@ -310,3 +310,28 @@ def test_people_count_is_those_involved_not_everyone_in_view(db, camera):
         call("log_incident", severity="medium", rationale="Fiziksel temas var."),
     )
     assert agent.run(db, llm, clip(camera("Koridor"))).people_count == 3
+
+
+def test_quiet_clip_during_a_fight_does_not_log_a_separate_no_threat_record(db, camera):
+    fight = ScriptedLLM(
+        call("describe_clip"),
+        say(FIGHT),
+        call("notify_duty_teacher", threat_type="Kavga", summary="İki kişi"),
+        call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+    )
+    first = agent.run(db, fight, clip(camera("Koridor")))
+    quiet = ScriptedLLM(
+        call("describe_clip"),
+        say(CALM),
+        call("log_incident", severity="suppressed", rationale="Bu klipte temas yok."),
+    )
+    assert agent.run(db, quiet, clip(camera("Koridor"))).id == first.id
+    assert [i.severity for i in db.scalars(select(Incident))] == ["medium"]
+    db.refresh(first)
+    assert "calm_clip" in [e.kind for e in first.events]
+    elsewhere = ScriptedLLM(
+        call("describe_clip"),
+        say(CALM),
+        call("log_incident", severity="suppressed", rationale="Tehdit yok."),
+    )
+    assert agent.run(db, elsewhere, clip(camera("Bahçe"))).severity == "suppressed"

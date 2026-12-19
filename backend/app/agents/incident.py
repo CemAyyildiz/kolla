@@ -284,6 +284,22 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
         else:
             if state.incident is not None:
                 return {"error": "this clip was already routed; log the same severity"}
+            live = severity == Severity.SUPPRESSED and (
+                incidents.ongoing(db, camera.location_id, Severity.CRITICAL)
+                or incidents.ongoing(db, camera.location_id, Severity.MEDIUM)
+            )
+            if live:
+                # A quiet moment between two clips of the same fight is not a new "no threat"
+                # verdict: people are still responding, so it is noted on that incident.
+                state.incident = incidents.note_calm_clip(db, live, rationale)
+                state.merged = state.done = True
+                trace.attach(live.id)
+                trace.record("decision", live.severity, f"Olay sürüyor sayıldı. {rationale}")
+                return {
+                    "logged": True,
+                    "incident_id": live.id,
+                    "merged_into_ongoing_incident": True,
+                }
             state.incident = incidents.create_incident(
                 db,
                 camera=camera,

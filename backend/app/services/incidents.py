@@ -127,6 +127,13 @@ def note_still_ongoing(db: Session, inc: Incident, summary: str) -> Incident:
     return inc
 
 
+def note_calm_clip(db: Session, inc: Incident, summary: str) -> Incident:
+    add_event(db, inc, "calm_clip", "olay agent'ı", summary)
+    db.commit()
+    db.refresh(inc)
+    return inc
+
+
 def claim(db: Session, inc: Incident, user: User) -> Incident:
     if inc.status != Status.OPEN:
         raise Conflict("Olay zaten üstlenilmiş veya kapatılmış")
