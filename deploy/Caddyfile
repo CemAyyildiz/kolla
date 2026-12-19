@@ -22,6 +22,12 @@
 
 	handle {
 		root * /srv
+		# The page itself is always revalidated so a new release shows up on reload;
+		# hashed asset files never change and can be cached for good.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

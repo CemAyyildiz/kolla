@@ -2,7 +2,7 @@
 
 - **Takım Numarası:** Group 2
 - **Takım Üyeleri:** _doldurulacak_
-- **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com
+- **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com (HTTPS'e yönlenir; canlı kamera HTTPS ister)
 - **Sunum / Slayt Linki (varsa):** _doldurulacak_
 
 ## Test / Demo Hesabı
@@ -31,13 +31,13 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
 
 Üç agent aynı olay kaydı üzerinde çalışır. Her agent bir LLM tool-calling döngüsüdür (`backend/app/llm/loop.py`); hangi aracı hangi sırayla çağıracağına model karar verir ve her adım "agent karar izi" olarak veritabanına yazılıp yönetim panelinde canlı gösterilir.
 
-- **Kullanılan LLM Sağlayıcı / Model:** _deploy sırasında doldurulacak_ (OpenAI uyumlu herhangi bir uç nokta; `.env` içinde `LLM_BASE_URL`, `LLM_MODEL`)
+- **Kullanılan LLM Sağlayıcı / Model:** Google Gemini, OpenAI uyumlu uç nokta üzerinden. Birincil model `gemini-flash-lite-latest` (tur başına yaklaşık 1 sn); yedek model `gemini-flash-latest` (düşük akıl yürütme çabasıyla, birincil hata verirse devreye girer). Sağlayıcı koda gömülü değildir: `.env` içindeki `LLM_BASE_URL`, `LLM_MODEL` ve `LLM_FALLBACK_*` ile OpenAI uyumlu herhangi bir uç noktaya çevrilebilir.
 - **Agent Araçları (Tools):**
   - Olay agent'ı: `describe_clip`, `get_zone_schedule`, `get_location_history`, `verify_multi_frame`, `alert_security_and_management`, `dispatch_emergency_package`, `find_duty_teacher`, `notify_duty_teacher`, `log_incident`
   - Denetim agent'ı: `get_response_stats`, `get_open_incidents`, `get_violations`, `build_report`
   - Örüntü agent'ı: `get_observations`, `open_case_file`, `add_to_case_file`, `adjust_threshold`, `get_clusters`, `build_counselor_report`
 - **Çok Adımlı Akış:**
-  1. Kamera karesi sunucuya gelir. Yerel ön filtre (hareket ölçümü, isteğe bağlı YOLO-World nesne tespiti) yalnızca şüpheli anları ayırır; yüzler modele gitmeden önce sunucuda bulanıklaştırılır.
+  1. Kamera saniyede yaklaşık 4 kare gönderir. Yerel ön filtre (hareket ölçümü, isteğe bağlı YOLO-World nesne tespiti) yalnızca şüpheli anları ayırır ve tetiklemeden önceki yaklaşık 3 saniyeyi kapsayan 5 karelik bir klip çıkarır; yüzler modele gitmeden önce sunucuda bulanıklaştırılır. Kamera sayfasındaki "agent inceliyor" yazısı olay demek değildir; klibin agent'a gittiğini gösterir.
   2. Olay agent'ı `describe_clip` ile kaydı yorumlatır, ardından bağlamı doğrular: `get_zone_schedule` (o mekânda şu an ne dersi var, hangi nesne olağan), `get_location_history`, gerekirse `verify_multi_frame` ile ikinci bağımsız bakış. Resim atölyesindeki makas bu adımda "tehdit bastırıldı" olur.
   3. Agent seviyeye göre yönlendirme aracını çağırır ve `log_incident` ile tek cümlelik gerekçesini kaydeder.
   4. Yükseltme zinciri işler: nöbetçi öğretmen → müdür yardımcısı → müdür → ilçe raporu. Aşılan her süre ihlal kaydı olur.
@@ -47,11 +47,14 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
   - Kritik seviye iki bağımsız sinyal gerektirir; tek sinyalle gelen alarm isteği reddedilir.
   - Model yanıt vermezse veya karar vermeden durursa olay kaybolmaz; "manuel inceleme" olarak müdür yardımcısına düşer.
   - Müdahale süreleri deterministik bir zamanlayıcıyla işler; bir güvenlik süresi LLM sağlayıcısının ayakta olmasına bağlı olamaz.
+  - Orta seviye (kavga) bildirimi, görüntü tarifinde en az iki kişi arasında fiziksel çatışma yoksa reddedilir; tek kişinin el hareketi kavga sayılmaz.
+  - Kişi sayısı yalnızca olaya karışanları sayar; çevredekiler ayrı tutulur.
+  - Aynı konumda 3 dakika içinde aynı seviyede açık olay varsa yeni klip o olaya eklenir, ikinci alarm gitmez.
   - 112 hiçbir zaman otomatik aranmaz.
 
 ## Teknoloji Yığını ve Sunucu Yayını
 
-- **Frontend:** React 18, Vite, TypeScript
+- **Frontend:** React 18, Vite, TypeScript, IBM Plex yazı tipi (siteyle birlikte sunulur)
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet yüz tespiti), httpx
 - **Veritabanı:** PostgreSQL 16
 - **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy). Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
@@ -87,8 +90,9 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 - **Yüz bulanıklaştırma kimliği tamamen gizlemez.** Kıyafet ve beden görünür kalır; çok küçük veya arkası dönük yüzler kaçabilir.
 - **Nesne tespiti isteğe bağlıdır.** `WITH_YOLO=0` iken ön filtre yalnızca hareket ölçer; kritik karar için gereken iki sinyal bu durumda görüntü modelinin iki bağımsız değerlendirmesinden gelir.
 - **Kritik olayda telefonla arama yoktur.** 30 saniyede üstlenilmeyen kritik alarm ekranlarda tekrarlanır ve zincirde yükselir; yönetimi telefonla arayan bir servis bağlı değildir.
-- **WhatsApp bildirimi kodda hazır ama demoda kapalıdır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderecek şekilde yazıldı (Twilio; mesajda görüntü yok, konum, olay türü ve bağlantı var). Twilio deneme hesabı serbest metinli mesaja izin vermediği için (`21654 ContentSid Required`) gerçek gönderim doğrulanamadı; ücretli hesap ve onaylı WhatsApp Business şablonu gerekir. Demoda bildirimler web panellerinden ve nöbetçi öğretmenin görev bağlantısından gelir.
-- **Aynı olay tekrar alarm üretmez.** Aynı konumda 3 dakika içinde aynı seviyede açık bir olay varsa yeni kayıt o olaya eklenir.
+- **WhatsApp bildirimi kodda hazır ama demoda doğrulanmamıştır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderecek şekilde yazıldı (mesajda görüntü yok; konum, olay türü ve bağlantı var). İki gönderici desteklenir: Meta WhatsApp Cloud API (`META_WA_*`) ve Twilio (`TWILIO_*`). Twilio deneme hesabı serbest metinli mesajı reddetti (`21654 ContentSid Required`); Meta tarafında geliştirici hesabı doğrulaması tamamlanamadı. Bu yüzden gerçek bir telefona teslimat gösterilemedi; demoda bildirimler web panellerinden ve nöbetçi öğretmenin görev bağlantısından gelir.
+- **Telefondan video oynatma bir demo ayarıdır.** `SCREEN_REPLAY_DEMO=true` iken kameraya tutulan ekrandaki görüntü sahnenin kendisi sayılır. Gerçek kullanımda kapalı olmalıdır; açıkken ekranda gösterilen herhangi bir görüntü olay üretebilir.
+- **Sınıflandırma bir dil-görüntü modelinin yorumudur.** Yanlış alarm ve kaçan olay mümkündür; sistem bu yüzden her kararı gerekçesiyle kaydeder ve son kararı insana bırakır. Bıçaklı kritik senaryo otomatik testlerle doğrulanmıştır; gerçek modelle sınırlı sayıda sahnede denenmiştir.
 - **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
 - **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
 
