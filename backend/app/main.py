@@ -77,7 +77,7 @@ def create_app() -> FastAPI:
     # httpx logs every request URL at INFO; CallMeBot carries the API key and phone in it.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     app = FastAPI(
-        title="Nöbetçi",
+        title="Kolla",
         version="0.1.0",
         lifespan=lifespan,
         docs_url="/api/docs",

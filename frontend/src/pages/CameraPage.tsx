@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, errorMessage } from "../api";
-import { Button, Card, Empty, ErrorBox, Spinner } from "../components/ui";
+import { toast } from "sonner";
+import { Play, Stop, UploadSimple } from "@phosphor-icons/react";
+import { Button, Card, Empty, ErrorBox, LiveDot, PageHead, Spinner, Stat } from "../components/ui";
 import { useAction, useLoad } from "../hooks";
 import { pretty } from "../lib/format";
 import type { FrameResult } from "../types";
@@ -152,19 +154,18 @@ export default function CameraPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Kamera</h1>
-        <p className="muted">
-          Ham görüntü bu cihazdan çıkmaz ve diske yazılmaz. Sunucu ön filtreyi çalıştırır, yüzleri bulanıklaştırır ve
-          yalnızca şüpheli anda bulanık kareyi görüntü modeline gönderir.
-        </p>
-      </div>
+      <PageHead
+        index="02"
+        eyebrow="Kamera"
+        title="Canlı yayın"
+        lead="Ham görüntü bu cihazdan çıkmaz ve diske yazılmaz. Sunucu ön filtreyi çalıştırır, yüzleri bulanıklaştırır ve yalnızca şüpheli anda bulanık kareyi görüntü modeline gönderir."
+      />
       {cameras.loading && !cameras.data && <Spinner />}
       {cameras.error && <ErrorBox message={cameras.error} onRetry={cameras.reload} />}
       {cameras.data && cameras.data.length === 0 && <Empty title="Tanımlı kamera yok" />}
       {cameras.data && cameras.data.length > 0 && (
         <>
-          <Card>
+          <Card className="camera-controls">
             <div className="row">
               <div className="inline-field">
                 <label htmlFor="camera">Kamera ve konum</label>
@@ -175,29 +176,27 @@ export default function CameraPage() {
                 </select>
               </div>
               {running ? (
-                <Button variant="danger" onClick={stop}>Yayını durdur</Button>
+                <Button variant="danger" icon={<Stop size={16} weight="fill" />} onClick={stop}>Yayını durdur</Button>
               ) : (
-                <Button variant="primary" onClick={start} disabled={cameraId === null}>Kamerayı başlat</Button>
+                <Button variant="primary" icon={<Play size={16} weight="fill" />} onClick={start} disabled={cameraId === null}>Kamerayı başlat</Button>
               )}
-              <span className={running ? "live live-open" : "live live-closed"}>
-                <span className="live-dot" aria-hidden="true" />
-                {running ? `Yayında · ${sent} kare gönderildi` : "Durduruldu"}
-              </span>
+              <LiveDot status={running ? "open" : "closed"} label={running ? `Yayında · ${sent} kare gönderildi` : "Durduruldu"} />
             </div>
             {camError && <ErrorBox message={camError} />}
             {sendError && <ErrorBox message={`Kare gönderilemedi: ${sendError}`} />}
           </Card>
 
           <div className="grid grid-2 split">
-            <Card title="Ham görüntü (yalnızca bu cihazda)">
-              <div className="frame">
+            <Card title="Ham görüntü · yalnızca bu cihazda">
+              <div className={running ? "frame viewfinder viewfinder-rec" : "frame viewfinder"}>
+                {running && <span className="viewfinder-label">{cameras.data.find((c) => c.id === cameraId)?.name ?? "Kamera"}</span>}
                 <video ref={videoRef} muted playsInline aria-label="Ham kamera görüntüsü" />
                 {!running && <div className="frame-placeholder">Kamera kapalı</div>}
               </div>
               <canvas ref={canvasRef} hidden />
             </Card>
-            <Card title="Modele giden kare (yüzler bulanık)">
-              <div className="frame">
+            <Card title="Modele giden kare · yüzler bulanık">
+              <div className="frame viewfinder">
                 {result?.blurred_jpeg_b64 ? (
                   <img src={`data:image/jpeg;base64,${result.blurred_jpeg_b64}`} alt="Yüzleri bulanıklaştırılmış kare" />
                 ) : (
@@ -209,11 +208,13 @@ export default function CameraPage() {
 
           <Card title="Ön filtre durumu">
             <div className="stats" aria-live="polite">
-              <div className="stat"><span>Bulanıklaştırılan yüz</span><b>{result ? result.faces : "—"}</b></div>
-              <div className={`stat ${result?.triggered || recentlyTriggered ? "stat-alert" : ""}`}>
-                <span>Tetik</span>
-                <b>{result?.triggered ? "Hareket var, agent inceliyor" : recentlyTriggered ? "Agent inceliyor" : result ? "Sakin" : "—"}</b>
-              </div>
+              <Stat label="Bulanıklaştırılan yüz" value={result ? result.faces : null} />
+              <Stat
+                label="Tetik"
+                alert={!!result?.triggered || recentlyTriggered}
+                value={result?.triggered ? "Hareket var, agent inceliyor" : recentlyTriggered ? "Agent inceliyor" : result ? "Sakin" : "—"}
+              />
+              <Stat label="Gönderilen kare" value={sent} />
             </div>
             {signals.length > 0 ? (
               <ul className="chips">{signals.map((s, i) => <li key={i} className="chip">{s}</li>)}</ul>
@@ -226,7 +227,7 @@ export default function CameraPage() {
           </Card>
 
           <Card title="Video yükle">
-            <p className="muted">Kısa bir video dosyası yüklendiğinde sunucu kareleri örnekleyip aynı hattan geçirir.</p>
+            <p className="card-note">Kısa bir video dosyası yüklendiğinde sunucu kareleri örnekleyip aynı hattan geçirir.</p>
             <form
               className="row"
               onSubmit={async (e) => {
@@ -234,14 +235,17 @@ export default function CameraPage() {
                 if (!file || cameraId === null) return;
                 setUploadMsg(null);
                 const res = await upload.run("up", () => api.uploadVideo(cameraId, file));
-                if (res) setUploadMsg(`${res.frames_queued} kare işlenmek üzere sıraya alındı.`);
+                if (res) {
+                  setUploadMsg(`${res.frames_queued} kare işlenmek üzere sıraya alındı.`);
+                  toast.success(`${res.frames_queued} kare sıraya alındı`);
+                }
               }}
             >
               <div className="inline-field">
                 <label htmlFor="video">Video dosyası</label>
                 <input id="video" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </div>
-              <Button type="submit" variant="primary" busy={upload.busy === "up"} disabled={!file || cameraId === null}>
+              <Button type="submit" variant="ink" icon={<UploadSimple size={16} weight="bold" />} busy={upload.busy === "up"} disabled={!file || cameraId === null}>
                 Yükle ve işle
               </Button>
             </form>

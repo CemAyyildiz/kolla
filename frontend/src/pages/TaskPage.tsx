@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
+import clsx from "clsx";
+import { CheckCircle, MapPin, Warning } from "@phosphor-icons/react";
+import { LogoMark } from "../components/Brand";
 import { Button, ErrorBox, SeverityBadge, Spinner, StatusBadge } from "../components/ui";
 import { useAction, useLoad } from "../hooks";
 import { formatTime } from "../lib/format";
@@ -29,8 +32,11 @@ export default function TaskPage() {
   if (error && !data)
     return (
       <div className="task">
-        <h1>Nöbetçi</h1>
+        <header className="task-head"><span className="task-brand"><LogoMark size={20} /> kolla</span></header>
+        <main>
+        <h1>Bağlantı açılamadı</h1>
         <ErrorBox message={error === "Kayıt bulunamadı." ? "Bu görev bağlantısı geçersiz veya süresi dolmuş." : error} onRetry={reload} />
+        </main>
       </div>
     );
   if (!data) return null;
@@ -43,48 +49,54 @@ export default function TaskPage() {
     else void reload();
   };
 
+  const done = inc.status === "resolved" || inc.status === "closed";
+
   return (
-    <div className="task">
+    <div className={clsx("task", `task-${inc.severity}`, done && "task-done")}>
       <header className="task-head">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          <div>
-            <strong>Nöbetçi</strong>
-            <span className="brand-sub">Görev: {data.teacher_name}</span>
-          </div>
-        </div>
+        <span className="task-brand"><LogoMark size={20} /> kolla</span>
+        <span className="task-who">Görev · {data.teacher_name}</span>
       </header>
       <main aria-live="polite">
         <div className="incident-tags">
           <SeverityBadge severity={inc.severity} />
           <StatusBadge status={inc.status} />
-          <span className="muted">{formatTime(inc.created_at)}</span>
+          <span className="incident-id">{formatTime(inc.created_at)}</span>
         </div>
-        <h1>{inc.location?.name ?? "Konum bilinmiyor"}</h1>
-        {inc.location?.detail && <p className="task-loc">{inc.location.detail}</p>}
         <p className="task-threat">{inc.threat_type || "Olay"}</p>
-        {inc.summary && <p>{inc.summary}</p>}
+        <h1><MapPin size={30} weight="fill" aria-hidden="true" />{inc.location?.name ?? "Konum bilinmiyor"}</h1>
+        {inc.location?.detail && <p className="task-loc">{inc.location.detail}</p>}
+        {inc.summary && <p className="task-summary">{inc.summary}</p>}
         {critical && (
           <p className="alert alert-error" role="alert">
-            Olay yerine gitmeyin. Öğrencileri uzaklaştırın; güvenlik ve yönetim bilgilendirildi.
+            <Warning size={20} weight="fill" aria-hidden="true" />
+            <span>Olay yerine gitmeyin. Öğrencileri uzaklaştırın; güvenlik ve yönetim bilgilendirildi.</span>
           </p>
         )}
         {inc.has_evidence && !imgFailed && (
-          <img
-            className="evidence"
-            src={api.taskEvidenceUrl(token)}
-            alt="Yüzleri bulanıklaştırılmış olay karesi"
-            onError={() => setImgFailed(true)}
-          />
+          <div className="viewfinder">
+            <img
+              className="evidence"
+              src={api.taskEvidenceUrl(token)}
+              alt="Yüzleri bulanıklaştırılmış olay karesi"
+              onError={() => setImgFailed(true)}
+            />
+          </div>
         )}
-        {inc.claimed_by && (
-          <p className="ok" role="status">
-            Gördüğünüz yönetime bildirildi ({formatTime(inc.claimed_at)}). Olay yerine gidin; bir şeye basmanız
-            gerekmez. Kavga kamerada görünmez olunca olay kendiliğinden kapanır.
+        {inc.claimed_by && !done && (
+          <p className="task-note" role="status">
+            <CheckCircle size={20} weight="fill" aria-hidden="true" />
+            <span>
+              Gördüğünüz yönetime bildirildi ({formatTime(inc.claimed_at)}). Olay yerine gidin; bir şeye basmanız
+              gerekmez. Kavga kamerada görünmez olunca olay kendiliğinden kapanır.
+            </span>
           </p>
         )}
-        {inc.status === "resolved" || inc.status === "closed" ? (
-          <p className="ok" role="status">Bu olay kapandı. Teşekkürler.</p>
+        {done ? (
+          <p className="task-note" role="status">
+            <CheckCircle size={20} weight="fill" aria-hidden="true" />
+            <span>Bu olay kapandı. Teşekkürler.</span>
+          </p>
         ) : null}
         {!data.can_claim && !data.can_resolve && inc.status === "open" && (
           <p className="alert alert-warn">Bu olay başka birine yükseltildi; sizden işlem beklenmiyor.</p>
@@ -93,7 +105,7 @@ export default function TaskPage() {
       </main>
       <footer className="task-actions">
         <Button
-          variant="primary" size="large" disabled={!data.can_resolve} busy={busy === "resolve"}
+          variant="ink" size="large" disabled={!data.can_resolve} busy={busy === "resolve"}
           onClick={() => act("resolve", () => api.taskResolve(token))}
         >
           Olay bitti, şimdi kapat

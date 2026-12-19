@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import * as Switch from "@radix-ui/react-switch";
+import { ArrowsClockwise, FileText, Plus, Trash } from "@phosphor-icons/react";
 import { api } from "../api";
 import { useAction, useLoad } from "../hooks";
 import { ROLE_LABEL, SEVERITY_LABEL, WEEKDAYS, formatDateTime, formatDuration } from "../lib/format";
 import type { DutyShiftInput, GeneratedText, Severity } from "../types";
-import { Button, Card, Empty, ErrorBox, Spinner } from "./ui";
+import { Button, Card, Empty, ErrorBox, Spinner, Stat } from "./ui";
 
 export function WeeklyReportPanel() {
   const { data, loading, error, reload } = useLoad(() => api.weeklyReport(), []);
@@ -11,38 +14,37 @@ export function WeeklyReportPanel() {
   const [generated, setGenerated] = useState<GeneratedText | null>(null);
 
   return (
-    <Card title="Haftalık rapor" actions={<Button size="small" onClick={() => void reload()}>Yenile</Button>}>
+    <Card title="Haftalık rapor" actions={<Button size="small" variant="ghost" icon={<ArrowsClockwise size={14} weight="bold" />} onClick={() => void reload()}>Yenile</Button>}>
       {loading && !data && <Spinner />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && (
         <>
           <p className="muted">{formatDateTime(data.from)} – {formatDateTime(data.to)}</p>
           <div className="stats">
-            <div className="stat"><span>Toplam olay</span><b>{data.total}</b></div>
-            <div className="stat"><span>Ortalama üstlenme</span><b>{formatDuration(data.avg_claim_s)}</b></div>
-            <div className="stat">
-              <span>Süresinde üstlenilen</span>
-              <b>{data.claimed_in_time_pct === null || data.claimed_in_time_pct === undefined ? "—" : `%${Math.round(data.claimed_in_time_pct)}`}</b>
-            </div>
-            <div className="stat"><span>İhlal</span><b>{data.violations}</b></div>
-            <div className="stat"><span>Yanıtsız</span><b>{data.unanswered}</b></div>
+            <Stat label="Toplam olay" value={data.total} />
+            <Stat label="Ortalama üstlenme" value={formatDuration(data.avg_claim_s)} />
+            <Stat
+              label="Süresinde üstlenilen"
+              value={data.claimed_in_time_pct === null || data.claimed_in_time_pct === undefined ? null : Math.round(data.claimed_in_time_pct)}
+              prefix="%"
+            />
+            <Stat label="İhlal" value={data.violations} alert={data.violations > 0} />
+            <Stat label="Yanıtsız" value={data.unanswered} alert={data.unanswered > 0} />
           </div>
-          <div className="stats">
-            {(Object.keys(SEVERITY_LABEL) as Severity[]).map((s) => (
-              <div className="stat stat-small" key={s}>
-                <span>{SEVERITY_LABEL[s]}</span><b>{data.by_severity?.[s] ?? 0}</b>
-              </div>
-            ))}
-          </div>
+          <SeverityBar counts={data.by_severity ?? {}} />
         </>
       )}
       <div className="card-foot">
         <Button
-          variant="primary"
+          variant="ink"
+          icon={<FileText size={16} weight="bold" />}
           busy={busy === "gen"}
           onClick={async () => {
             const res = await run("gen", () => api.generateWeeklyReport());
-            if (res) setGenerated(res);
+            if (res) {
+              setGenerated(res);
+              toast.success("Denetim agent'ı raporu yazdı");
+            }
           }}
         >
           Denetim agent'ı ile rapor yaz
@@ -59,6 +61,31 @@ export function WeeklyReportPanel() {
   );
 }
 
+const SEV_ORDER: Severity[] = ["critical", "medium", "low", "review", "suppressed"];
+
+/** Seviyelere göre olay dağılımı: tek yatay şerit ve açıklaması. */
+function SeverityBar({ counts }: { counts: Partial<Record<Severity, number>> }) {
+  const total = SEV_ORDER.reduce((n, s) => n + (counts[s] ?? 0), 0);
+  return (
+    <div className="sevbar">
+      <div className="sevbar-track" role="img" aria-label="Seviyelere göre olay dağılımı">
+        {total > 0 &&
+          SEV_ORDER.map((s) =>
+            counts[s] ? <span key={s} className={`sevbar-seg seg-${s}`} style={{ flexGrow: counts[s] }} /> : null,
+          )}
+      </div>
+      <ul className="sevbar-legend">
+        {SEV_ORDER.map((s) => (
+          <li key={s}>
+            <i className={`dot dot-${s}`} aria-hidden="true" />
+            {SEVERITY_LABEL[s]} <b>{counts[s] ?? 0}</b>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function HeatmapPanel() {
   const { data, loading, error, reload } = useLoad(() => api.heatmap(), []);
   const grid = useMemo(() => {
@@ -71,7 +98,7 @@ export function HeatmapPanel() {
   }, [data]);
 
   return (
-    <Card title="Sıcaklık haritası (konum × saat)" actions={<Button size="small" onClick={() => void reload()}>Yenile</Button>}>
+    <Card title="Sıcaklık haritası · konum × saat" actions={<Button size="small" variant="ghost" icon={<ArrowsClockwise size={14} weight="bold" />} onClick={() => void reload()}>Yenile</Button>}>
       {loading && !data && <Spinner />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && grid.locations.length === 0 && <Empty title="Henüz veri yok" hint="Olaylar kaydedildikçe harita dolar." />}
@@ -91,11 +118,12 @@ export function HeatmapPanel() {
                   <th scope="row">{loc}</th>
                   {grid.hours.map((h) => {
                     const n = grid.lookup.get(`${loc}|${h}`) ?? 0;
-                    const alpha = grid.max ? 0.12 + 0.88 * (n / grid.max) : 0;
+                    const pct = grid.max ? Math.round(14 + 86 * (n / grid.max)) : 0;
                     return (
                       <td
                         key={h}
-                        style={n ? { background: `rgba(200, 50, 40, ${alpha.toFixed(2)})`, color: alpha > 0.55 ? "#fff" : undefined } : undefined}
+                        className={n ? (pct > 55 ? "heat heat-hot" : "heat") : undefined}
+                        style={n ? ({ "--heat": `${pct}%` } as React.CSSProperties) : undefined}
                       >
                         {n || ""}
                       </td>
@@ -159,6 +187,7 @@ export function DutyShiftsPanel() {
     if (res) {
       shifts.setData(res);
       setSaved(true);
+      toast.success("Nöbet çizelgesi kaydedildi");
     }
   };
 
@@ -213,14 +242,14 @@ export function DutyShiftsPanel() {
                       <td><input aria-label={`${i + 1}. satır bitiş`} type="time" value={r.end} onChange={(e) => update(r.key, { end: e.target.value })} /></td>
                       <td>
                         <Button
-                          size="small" variant="ghost" aria-label={`${i + 1}. satırı sil`}
+                          size="small" variant="ghost" aria-label={`${i + 1}. satırı sil`} icon={<Trash size={14} weight="bold" />}
                           onClick={() => {
                             setRows((rs) => rs.filter((x) => x.key !== r.key));
                             setDirty(true);
                             setSaved(false);
                           }}
                         >
-                          Sil
+                          <span className="sr-only">Sil</span>
                         </Button>
                       </td>
                     </tr>
@@ -233,6 +262,8 @@ export function DutyShiftsPanel() {
           {error && <ErrorBox message={error} onRetry={clearError} />}
           <div className="card-foot row">
             <Button
+              variant="ghost"
+              icon={<Plus size={14} weight="bold" />}
               disabled={!teacherOptions.length || !locs.length}
               onClick={() => {
                 setRows((rs) => [
@@ -288,23 +319,29 @@ export function StaffPanel() {
                         const value = e.target.value.trim();
                         if (value === (u.phone ?? "")) return;
                         const res = await run(`p${u.id}`, () => api.setPhone(u.id, value));
-                        if (res) setData((prev) => (prev ?? []).map((x) => (x.id === u.id ? { ...x, ...res } : x)));
+                        if (res) {
+                          setData((prev) => (prev ?? []).map((x) => (x.id === u.id ? { ...x, ...res } : x)));
+                          toast.success(`${u.full_name} için telefon kaydedildi`);
+                        }
                       }}
                     />
                   </td>
                   <td>
-                    <label className="switch">
-                      <input
-                        type="checkbox"
+                    <div className="switch">
+                      <Switch.Root
+                        id={`onsite-${u.id}`}
+                        className="switch-root"
                         checked={u.on_site}
                         disabled={busy === `u${u.id}`}
-                        onChange={async (e) => {
-                          const res = await run(`u${u.id}`, () => api.setOnSite(u.id, e.target.checked));
+                        onCheckedChange={async (checked) => {
+                          const res = await run(`u${u.id}`, () => api.setOnSite(u.id, checked));
                           if (res) setData((prev) => (prev ?? []).map((x) => (x.id === u.id ? { ...x, ...res } : x)));
                         }}
-                      />
-                      <span>{u.on_site ? "Yerinde" : "Yerinde değil"}</span>
-                    </label>
+                      >
+                        <Switch.Thumb className="switch-thumb" />
+                      </Switch.Root>
+                      <label htmlFor={`onsite-${u.id}`}>{u.on_site ? "Yerinde" : "Yerinde değil"}</label>
+                    </div>
                   </td>
                 </tr>
               ))}

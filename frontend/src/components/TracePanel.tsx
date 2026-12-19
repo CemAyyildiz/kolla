@@ -4,6 +4,7 @@ import { useLoad } from "../hooks";
 import { useLiveEvent } from "../live";
 import { formatTime, pretty } from "../lib/format";
 import type { Incident, TraceStep } from "../types";
+import { FlowArrow } from "@phosphor-icons/react";
 import { Empty, ErrorBox, Spinner } from "./ui";
 
 const AGENT_LABEL: Record<string, string> = {
@@ -57,7 +58,7 @@ export function TracePanel({ incidents }: { incidents: Incident[] }) {
   if (loading && !data) return <Spinner label="Karar izi yükleniyor…" />;
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (runs.length === 0)
-    return <Empty title="Henüz agent çalışması yok" hint="Kamera bir kareyi şüpheli bulduğunda adımlar burada canlı akar." />;
+    return <Empty icon={<FlowArrow size={28} />} title="Henüz agent çalışması yok" hint="Kamera bir kareyi şüpheli bulduğunda adımlar burada canlı akar." />;
 
   return (
     <div className="trace" aria-live="polite">
@@ -70,9 +71,9 @@ export function TracePanel({ incidents }: { incidents: Incident[] }) {
           <details key={runId} className="trace-run" open={idx < 2}>
             <summary>
               <span className={`badge agent-${first.agent}`}>{AGENT_LABEL[first.agent] ?? first.agent}</span>
-              <span>{formatTime(first.at)}</span>
-              {incident && <span className="muted">Olay #{incident.id}</span>}
-              <span className="muted">{steps.length} adım</span>
+              <span className="trace-time">{formatTime(first.at)}</span>
+              {incident && <span className="muted">Olay #{String(incident.id).padStart(4, "0")}</span>}
+              <span className="trace-count">{steps.length} adım</span>
               {suppressed && <span className="badge sev-suppressed">tehdit bastırıldı</span>}
               {failed && <span className="badge sev-review">hata</span>}
             </summary>
@@ -81,8 +82,8 @@ export function TracePanel({ incidents }: { incidents: Incident[] }) {
                 <li key={s.id} className={`trace-step trace-${s.kind}`}>
                   <div className="trace-step-head">
                     <span className="trace-kind">{KIND_LABEL[s.kind] ?? s.kind}</span>
-                    {s.name && <code>{s.name}</code>}
-                    <span className="muted">{formatTime(s.at)}</span>
+                    {s.name && <code className="trace-tool">{s.name}</code>}
+                    <span className="trace-at">{formatTime(s.at)}</span>
                   </div>
                   {pretty(s.content) && <pre>{pretty(s.content)}</pre>}
                 </li>

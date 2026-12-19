@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Button, Card, Empty, ErrorBox, Spinner } from "../components/ui";
+import { toast } from "sonner";
+import clsx from "clsx";
+import { Check, FileText, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { Button, Card, Empty, ErrorBox, PageHead, Spinner } from "../components/ui";
 import { useAction, useLoad } from "../hooks";
 import { useLiveEvent } from "../live";
 import { formatDateTime, pretty } from "../lib/format";
@@ -44,13 +47,12 @@ export default function CounselorPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Rehberlik</h1>
-        <p className="muted">
-          Dosyalar kişiye değil, yer ve saat dilimine göre tutulur. Sistem “olası zorbalık” der; karar sizindir ve
-          verdiğiniz karar o konumun eşiğini ayarlar.
-        </p>
-      </div>
+      <PageHead
+        index="01"
+        eyebrow="Rehberlik"
+        title="Örüntüler ve vaka dosyaları"
+        lead="Dosyalar kişiye değil, yer ve saat dilimine göre tutulur. Sistem “olası zorbalık” der; karar sizindir ve verdiğiniz karar o konumun eşiğini ayarlar."
+      />
       {error && <ErrorBox message={error} onRetry={clearError} />}
       <div className="grid grid-sidebar">
         <Card
@@ -58,12 +60,16 @@ export default function CounselorPage() {
           actions={
             <Button
               size="small"
+              variant="ghost"
+              icon={<MagnifyingGlass size={14} weight="bold" />}
               busy={busy === "scan"}
               onClick={async () => {
                 setScanMsg(null);
                 const res = await run("scan", () => api.counselorScan());
                 if (res) {
-                  setScanMsg(res.case_files_opened > 0 ? `${res.case_files_opened} yeni dosya açıldı.` : "Yeni örüntü bulunamadı.");
+                  const msg = res.case_files_opened > 0 ? `${res.case_files_opened} yeni dosya açıldı.` : "Yeni örüntü bulunamadı.";
+                  setScanMsg(msg);
+                  toast(msg);
                   void files.reload();
                 }
               }}
@@ -83,14 +89,16 @@ export default function CounselorPage() {
               <li key={f.id}>
                 <button
                   type="button"
-                  className={selected === f.id ? "list-item list-item-active" : "list-item"}
+                  className={clsx("list-item", `list-item-${f.status}`, selected === f.id && "list-item-active")}
                   aria-current={selected === f.id}
                   onClick={() => setSelected(f.id)}
                 >
-                  <strong>{f.location.name}</strong>
-                  <span>{f.time_slot}</span>
+                  <span className="list-item-top">
+                    <strong>{f.location.name}</strong>
+                    <span className="list-item-slot">{f.time_slot}</span>
+                  </span>
                   <span className={`badge cf-${f.status}`}>{STATUS[f.status]}</span>
-                  <span className="muted">{f.observations?.length ?? 0} gözlem · {formatDateTime(f.created_at)}</span>
+                  <span className="list-item-meta">{f.observations?.length ?? 0} gözlem · {formatDateTime(f.created_at)}</span>
                 </button>
               </li>
             ))}
@@ -98,7 +106,7 @@ export default function CounselorPage() {
         </Card>
 
         <div className="stack">
-          <Card title={current ? `Dosya #${current.id}: ${current.location.name}, ${current.time_slot}` : "Dosya ayrıntısı"}>
+          <Card title={current ? `Dosya #${String(current.id).padStart(3, "0")} · ${current.location.name} · ${current.time_slot}` : "Dosya ayrıntısı"}>
             {selected === null && <Empty title="Dosya seçin" />}
             {selected !== null && detail.loading && !current && <Spinner />}
             {detail.error && <ErrorBox message={detail.error} onRetry={detail.reload} />}
@@ -109,7 +117,7 @@ export default function CounselorPage() {
                 {current.suggestion && (
                   <p className="suggestion"><strong>Önleyici adım önerisi:</strong> {current.suggestion}</p>
                 )}
-                <h3>Zaman çizelgesi</h3>
+                <h3 className="section-title">Zaman çizelgesi</h3>
                 {current.observations.length === 0 ? (
                   <Empty title="Gözlem yok" />
                 ) : (
@@ -124,10 +132,10 @@ export default function CounselorPage() {
                   </ol>
                 )}
                 <div className="card-foot row">
-                  <Button variant="primary" busy={busy === "valid"} disabled={current.status === "valid"} onClick={() => decide("valid")}>
+                  <Button variant="ink" icon={<Check size={16} weight="bold" />} busy={busy === "valid"} disabled={current.status === "valid"} onClick={() => decide("valid")}>
                     Geçerli
                   </Button>
-                  <Button busy={busy === "unfounded"} disabled={current.status === "unfounded"} onClick={() => decide("unfounded")}>
+                  <Button icon={<X size={16} weight="bold" />} busy={busy === "unfounded"} disabled={current.status === "unfounded"} onClick={() => decide("unfounded")}>
                     Asılsız
                   </Button>
                   <span className="muted">“Asılsız” bu konumun eşiğini yükseltir, “Geçerli” düşürür.</span>
@@ -140,7 +148,7 @@ export default function CounselorPage() {
             title="Haftalık önleyici rapor"
             actions={
               <Button
-                size="small" variant="primary" busy={busy === "report"}
+                size="small" variant="ink" icon={<FileText size={14} weight="bold" />} busy={busy === "report"}
                 onClick={async () => {
                   const res = await run("report", () => api.generateCounselorReport());
                   if (res) report.setData(res);

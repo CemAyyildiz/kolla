@@ -1,6 +1,7 @@
+import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
 import { CriticalOverlay } from "../components/CriticalOverlay";
-import { IncidentCard, isActive } from "../components/IncidentCard";
-import { Card, Empty, ErrorBox, Spinner } from "../components/ui";
+import { IncidentCard, IncidentList, isActive } from "../components/IncidentCard";
+import { Card, Empty, ErrorBox, PageHead, Spinner, Stat } from "../components/ui";
 import { useIncidents } from "../hooks";
 
 export default function SecurityPage() {
@@ -13,38 +14,49 @@ export default function SecurityPage() {
   return (
     <>
       <CriticalOverlay incidents={incidents} onChange={upsert} onReload={reload} />
-      <div className="page-head">
-        <h1>Güvenlik ekranı</h1>
-        <p className="muted">Kritik olayda sesli alarm ve tam ekran uyarı açılır. Orta seviye olaylar bilgi amaçlıdır.</p>
-      </div>
+      <PageHead
+        index="01"
+        eyebrow="Güvenlik"
+        title={critical.length ? "Kritik olay var" : "Her şey sakin"}
+        lead="Kritik olayda sesli alarm ve tam ekran uyarı açılır. Orta seviye olaylar bilgi amaçlıdır."
+      >
+        <div className="head-stats">
+          <Stat small label="Kritik" value={critical.length} alert={critical.length > 0} />
+          <Stat small label="Diğer açık" value={info.length} />
+        </div>
+      </PageHead>
       {error && <ErrorBox message={error} onRetry={reload} />}
       {loading && !incidents.length ? (
         <Spinner />
       ) : (
-        <div className="grid grid-2">
-          <Card title={`Kritik olaylar (${critical.length})`}>
+        <div className="grid grid-main">
+          <Card title="Kritik olaylar" count={critical.length} tone={critical.length ? "alert" : undefined}>
             {critical.length === 0 ? (
-              <Empty title="Açık kritik olay yok" hint="Yeni bir kritik olay geldiğinde bu ekran alarm verir." />
+              <Empty
+                icon={<ShieldCheck size={32} />}
+                title="Açık kritik olay yok"
+                hint="Yeni bir kritik olay geldiğinde bu ekran alarm verir."
+              />
             ) : (
-              <div className="stack" aria-live="polite">
+              <IncidentList>
                 {critical.map((i) => <IncidentCard key={i.id} incident={i} onChange={upsert} onReload={reload} />)}
-              </div>
+              </IncidentList>
             )}
           </Card>
-          <Card title={`Bilgi: diğer açık olaylar (${info.length})`}>
+          <Card title="Bilgi · diğer açık olaylar" count={info.length}>
             {info.length === 0 ? (
-              <Empty title="Açık olay yok" />
+              <Empty icon={<CheckCircle size={28} />} title="Açık olay yok" />
             ) : (
-              <div className="stack">
+              <IncidentList>
                 {info.map((i) => <IncidentCard key={i.id} incident={i} onChange={upsert} onReload={reload} compact />)}
-              </div>
+              </IncidentList>
             )}
           </Card>
-          <Card title="Son kapanan olaylar" className="span-2">
+          <Card title="Son kapanan olaylar" className="span-2" count={recent.length}>
             {recent.length === 0 ? (
               <Empty title="Henüz kapanan olay yok" />
             ) : (
-              <div className="stack">
+              <div className="grid grid-feed">
                 {recent.map((i) => (
                   <IncidentCard key={i.id} incident={i} onChange={upsert} onReload={reload} compact showEvidence={false} />
                 ))}

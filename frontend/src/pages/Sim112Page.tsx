@@ -2,7 +2,9 @@ import { Navigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { CAMERA_ROLES, canAccess, homeFor } from "../lib/roles";
-import { Empty, ErrorBox, Field, Spinner } from "../components/ui";
+import { Phone, Siren } from "@phosphor-icons/react";
+import { HazardTape, LogoMark } from "../components/Brand";
+import { Empty, ErrorBox, Field, LiveDot, Spinner } from "../components/ui";
 import { useLoad } from "../hooks";
 import { LiveProvider, useLiveEvent, useLiveStatus } from "../live";
 import { formatTime, personName, yesNo } from "../lib/format";
@@ -33,15 +35,26 @@ function Console() {
   return (
     <div className="sim">
       <div className="sim-banner" role="status">
-        <strong>SİMÜLASYON MODU</strong>
-        <span>Bu ekran gerçek 112 Acil Çağrı Merkezi değildir. Hiçbir gerçek ihbar veya arama yapılmaz.</span>
+        <HazardTape className="sim-banner-tape" />
+        <div className="sim-banner-text">
+          <strong>Simülasyon modu</strong>
+          <span>Bu ekran gerçek 112 Acil Çağrı Merkezi değildir. Hiçbir gerçek ihbar veya arama yapılmaz.</span>
+        </div>
+        <HazardTape className="sim-banner-tape" />
       </div>
       <header className="sim-head">
-        <h1>112 Acil Çağrı Konsolu</h1>
-        <span className={`live live-${status}`}>
-          <span className="live-dot" aria-hidden="true" />
-          {status === "open" ? "Canlı" : status === "connecting" ? "Bağlanıyor" : "Bağlantı koptu"}
-        </span>
+        <div className="sim-title">
+          <span className="sim-icon"><Siren size={22} weight="fill" aria-hidden="true" /></span>
+          <div>
+            <p className="eyebrow">Acil durum paketleri · Kolla</p>
+            <h1>112 Acil Çağrı Konsolu</h1>
+          </div>
+        </div>
+        <div className="sim-head-side">
+          <span className="sim-count">{packages.length} paket</span>
+          <LiveDot status={status} />
+          <LogoMark size={22} />
+        </div>
       </header>
       <main className="sim-main" aria-live="polite">
         {loading && !data && <Spinner label="Paketler yükleniyor…" />}
@@ -54,12 +67,12 @@ function Console() {
           return (
             <article key={p.id} className={p.called_at ? "pkg pkg-called" : "pkg"}>
               <header className="pkg-head">
-                <div>
+                <div className="pkg-tags">
                   <span className="badge sev-critical">Acil durum paketi</span>
-                  <span className="muted"> #{p.id} · olay #{p.incident_id} · sürüm {p.version}</span>
+                  <span className="pkg-id">PKT-{String(p.id).padStart(4, "0")} · olay #{p.incident_id} · sürüm {p.version}</span>
                 </div>
                 {p.called_at ? (
-                  <span className="called">Arandı — {personName(p.called_by)}, {formatTime(p.called_at)}</span>
+                  <span className="called"><Phone size={16} weight="fill" aria-hidden="true" />Arandı — {personName(p.called_by)}, {formatTime(p.called_at)}</span>
                 ) : (
                   <span className="badge st-open">Çağrı bekleniyor</span>
                 )}
@@ -79,7 +92,7 @@ function Console() {
                   </Field>
                   <Field label="Paket gönderimi">{formatTime(p.sent_at)}</Field>
                 </dl>
-                <div className="pkg-evidence">
+                <div className="pkg-evidence viewfinder">
                   {img ? (
                     <img src={img} alt="Yüzleri bulanıklaştırılmış kanıt karesi" />
                   ) : (
@@ -90,7 +103,7 @@ function Console() {
               <div className="pkg-updates">
                 <h3>Güncellemeler</h3>
                 {p.payload.updates?.length ? (
-                  <ul>{p.payload.updates.map((u, i) => <li key={i}>{u}</li>)}</ul>
+                  <ol className="pkg-log">{p.payload.updates.map((u, i) => <li key={i}>{u}</li>)}</ol>
                 ) : (
                   <p className="muted">Güncelleme yok.</p>
                 )}
