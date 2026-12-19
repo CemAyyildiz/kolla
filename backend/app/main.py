@@ -74,6 +74,8 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # httpx logs every request URL at INFO; CallMeBot carries the API key and phone in it.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     app = FastAPI(
         title="Nöbetçi",
         version="0.1.0",
