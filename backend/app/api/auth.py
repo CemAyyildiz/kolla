@@ -68,6 +68,7 @@ def public_settings() -> dict:
         },
         "llm_configured": runtime.llm.configured,
         "whatsapp_configured": notify.configured(),
+        "screen_replay_demo": s.screen_replay_demo,
         "detector": runtime.get_pipeline().detector_name,
     }
 

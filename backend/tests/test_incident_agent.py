@@ -232,3 +232,23 @@ def test_model_only_ever_receives_the_blurred_clip_frames(db, camera):
 def test_clip_for_unknown_camera_is_dropped(db):
     assert agent.run(db, ScriptedLLM(), Clip(9999, [jpeg()], [], [])) is None
     assert db.scalar(select(Incident.id)) is None
+
+
+def test_screen_replay_note_is_only_sent_in_demo_mode(db, camera, monkeypatch):
+    from app.config import get_settings
+
+    def prompts(llm):
+        return str([messages for messages, _ in llm.calls])
+
+    script = lambda: ScriptedLLM(  # noqa: E731
+        call("describe_clip"),
+        say(CALM),
+        call("log_incident", severity="suppressed", rationale="Tehdit yok."),
+    )
+    off = script()
+    agent.run(db, off, clip(camera("Koridor")))
+    assert "Demo mode" not in prompts(off)
+    monkeypatch.setattr(get_settings(), "screen_replay_demo", True)
+    on = script()
+    agent.run(db, on, clip(camera("Koridor")))
+    assert prompts(on).count("Demo mode") >= 2
