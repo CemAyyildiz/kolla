@@ -41,7 +41,7 @@ export default function LoginPage() {
     <div className="login">
       <div className="login-card">
         <div className="brand brand-big">
-          <span className="brand-mark" aria-hidden="true">N</span>
+          <span className="brand-mark" aria-hidden="true" />
           <div>
             <h1>Nöbetçi</h1>
             <span className="brand-sub">Okul güvenliği için erken uyarı ve karar destek</span>

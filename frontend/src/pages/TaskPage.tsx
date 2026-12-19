@@ -38,7 +38,7 @@ export default function TaskPage() {
     <div className="task">
       <header className="task-head">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">N</span>
+          <span className="brand-mark" aria-hidden="true" />
           <div>
             <strong>Nöbetçi</strong>
             <span className="brand-sub">Görev: {data.teacher_name}</span>

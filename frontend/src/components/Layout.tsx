@@ -27,7 +27,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#icerik">İçeriğe geç</a>
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">N</span>
+          <span className="brand-mark" aria-hidden="true" />
           <div>
             <strong>Nöbetçi</strong>
             <span className="brand-sub">{settings?.school_name ?? "Okul güvenliği erken uyarı"}</span>
