@@ -149,3 +149,23 @@ def test_meta_rejection_is_logged_not_raised(db, camera, user, monkeypatch, capl
     inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.MEDIUM)
     assert notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)["whatsapp"] == "queued"
     assert "Re-engagement" in caplog.text
+
+
+def test_callmebot_sends_only_to_phones_that_opted_in(db, camera, user, monkeypatch):
+    sent = []
+
+    def handler(request):
+        sent.append(dict(request.url.params))
+        return httpx.Response(200, text="Message queued")
+
+    monkeypatch.setattr(get_settings(), "callmebot_keys", "0555 000 00 05:abc123, bad")
+    monkeypatch.setattr(notify, "_transport", httpx.MockTransport(handler))
+    inc = incidents.create_incident(
+        db, camera=camera("Koridor"), severity=Severity.MEDIUM, threat_type="İtişme"
+    )
+    assert notify.provider() == "callmebot"
+    notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)
+    notify.send_whatsapp(user("mudur"), "x", wait=True)
+    assert len(sent) == 1
+    assert sent[0]["phone"] == "+905550000005" and sent[0]["apikey"] == "abc123"
+    assert "Koridor" in sent[0]["text"]

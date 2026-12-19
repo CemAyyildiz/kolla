@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     meta_wa_token: str = ""
     meta_wa_phone_id: str = ""
     meta_graph_version: str = "v25.0"
+    # CallMeBot: "<phone>:<apikey>" pairs, comma separated. Each phone opts in by itself and
+    # only receives messages addressed to it. Takes precedence over Meta and Twilio.
+    callmebot_keys: str = ""
 
     evidence_dir: str = "data/evidence"
     retention_days: int = 30

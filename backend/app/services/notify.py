@@ -36,8 +36,20 @@ def normalize_phone(raw: str | None) -> str | None:
     return None
 
 
+def _callmebot_keys() -> dict[str, str]:
+    keys = {}
+    for pair in get_settings().callmebot_keys.split(","):
+        phone, _, key = pair.strip().partition(":")
+        normalized = normalize_phone(phone)
+        if normalized and key.strip():
+            keys[normalized] = key.strip()
+    return keys
+
+
 def provider() -> str | None:
     s = get_settings()
+    if _callmebot_keys():
+        return "callmebot"
     if s.meta_wa_token and s.meta_wa_phone_id:
         return "meta"
     if s.twilio_account_sid and s.twilio_auth_token and s.twilio_whatsapp_from:
@@ -53,6 +65,17 @@ def _send(to: str, body: str) -> bool:
     s = get_settings()
     try:
         with httpx.Client(timeout=8, transport=_transport) as client:
+            if provider() == "callmebot":
+                key = _callmebot_keys().get(to)
+                if key is None:
+                    log.info("whatsapp skipped: this phone has not opted in to callmebot")
+                    return False
+                response = client.get(
+                    "https://api.callmebot.com/whatsapp.php",
+                    params={"phone": to, "text": body, "apikey": key},
+                )
+                response.raise_for_status()
+                return True
             if provider() == "meta":
                 # Free-form text is only delivered inside the 24-hour window that opens when
                 # the recipient messages the business number; outside it Meta wants a template.
