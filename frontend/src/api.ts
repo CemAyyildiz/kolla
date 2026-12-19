@@ -196,6 +196,9 @@ export const api = {
     request<User>(`/management/staff/${id}/phone`, { method: "PUT", json: { phone } }),
   setOnSite: (id: number, on_site: boolean) =>
     request<User>(`/management/staff/${id}/on-site`, { method: "PUT", json: { on_site } }),
+  addStaff: (body: { username: string; full_name: string; role: string; phone: string; password: string }) =>
+    request<User>("/management/staff", { method: "POST", json: body }),
+  deleteStaff: (id: number) => request<{ deleted: number }>(`/management/staff/${id}`, { method: "DELETE" }),
 
   districtReport: () => request<DistrictReport>("/district/report"),
 };

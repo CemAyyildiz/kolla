@@ -254,9 +254,15 @@ export function DutyShiftsPanel() {
   );
 }
 
+const STAFF_ROLES = ["security", "duty_teacher", "vice_principal", "principal"] as const;
+const EMPTY_STAFF = { username: "", full_name: "", role: "duty_teacher", phone: "", password: "" };
+
 export function StaffPanel() {
   const { data, loading, error, reload, setData } = useLoad(() => api.staff(), []);
   const { busy, error: actError, run, clearError } = useAction();
+  const [form, setForm] = useState(EMPTY_STAFF);
+  const set = (key: keyof typeof EMPTY_STAFF) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
 
   return (
     <Card title="Personel ve vekâlet">
@@ -271,7 +277,7 @@ export function StaffPanel() {
       {data && data.length > 0 && (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Ad</th><th>Rol</th><th>Telefon</th><th>Yerinde mi?</th></tr></thead>
+            <thead><tr><th>Ad</th><th>Rol</th><th>Telefon</th><th>Yerinde mi?</th><th><span className="sr-only">İşlem</span></th></tr></thead>
             <tbody>
               {data.map((u) => (
                 <tr key={u.id}>
@@ -306,12 +312,51 @@ export function StaffPanel() {
                       <span>{u.on_site ? "Yerinde" : "Yerinde değil"}</span>
                     </label>
                   </td>
+                  <td>
+                    <Button
+                      size="small"
+                      variant="ghost"
+                      busy={busy === `d${u.id}`}
+                      aria-label={`${u.full_name} kişisini sil`}
+                      onClick={async () => {
+                        if (!window.confirm(`${u.full_name} silinsin mi?`)) return;
+                        const res = await run(`d${u.id}`, () => api.deleteStaff(u.id));
+                        if (res) setData((prev) => (prev ?? []).filter((x) => x.id !== u.id));
+                      }}
+                    >
+                      Sil
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <form
+        className="staff-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await run("add", () => api.addStaff(form));
+          if (res) {
+            setData((prev) => [...(prev ?? []), res]);
+            setForm(EMPTY_STAFF);
+          }
+        }}
+      >
+        <h3>Personel ekle</h3>
+        <label>Ad soyad<input required value={form.full_name} onChange={set("full_name")} /></label>
+        <label>Kullanıcı adı<input required pattern="[a-z0-9._\-]+" value={form.username} onChange={set("username")} placeholder="ornek.ad" /></label>
+        <label>
+          Rol
+          <select value={form.role} onChange={set("role")}>
+            {STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}
+          </select>
+        </label>
+        <label>Telefon<input type="tel" value={form.phone} onChange={set("phone")} placeholder="05XX XXX XX XX" /></label>
+        <label>Parola (yalnız bildirim için boş bırakın)<input type="password" minLength={8} value={form.password} onChange={set("password")} autoComplete="new-password" /></label>
+        <Button type="submit" variant="primary" busy={busy === "add"}>Ekle</Button>
+      </form>
     </Card>
   );
 }

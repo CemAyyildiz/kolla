@@ -397,3 +397,7 @@ td input { padding: 5px 8px; }
 .page-head .tab { margin-bottom: 0; padding: 4px 0; }
 .user-meta a { color: inherit; text-decoration: none; }
 .user-meta a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+.staff-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); align-items: end; margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.staff-form h3 { grid-column: 1 / -1; margin: 0; font-size: 15px; }
+.staff-form label { display: flex; flex-direction: column; gap: var(--space-1); }

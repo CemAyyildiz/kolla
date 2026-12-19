@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from .. import runtime
@@ -13,8 +13,18 @@ from ..agents import oversight, pattern
 from ..clock import iso
 from ..db import get_db
 from ..llm.client import LLMError
-from ..models import MANAGEMENT, CaseFile, DutyShift, Location, Role, StoredReport, User
-from ..security import require_roles
+from ..models import (
+    MANAGEMENT,
+    CaseFile,
+    DutyShift,
+    Incident,
+    Location,
+    Role,
+    StoredReport,
+    User,
+    Violation,
+)
+from ..security import hash_password, require_roles
 from ..serializers import case_file_out, location_out, shift_out, user_out
 from ..services import notify, reports
 
@@ -122,6 +132,14 @@ class Phone(BaseModel):
     phone: str = Field(max_length=32)
 
 
+class NewStaff(BaseModel):
+    username: str = Field(min_length=2, max_length=64, pattern=r"^[a-z0-9._-]+$")
+    full_name: str = Field(min_length=2, max_length=128)
+    role: Literal["security", "duty_teacher", "vice_principal", "principal"]
+    phone: str = Field(default="", max_length=32)
+    password: str = Field(default="", max_length=128)
+
+
 @router.get("/management/weekly-report")
 def weekly_report(db: Session = Depends(get_db), _: User = Depends(manager)) -> dict:
     report = _latest(db, "management")
@@ -155,6 +173,59 @@ def locations(db: Session = Depends(get_db), _: User = Depends(manager)) -> list
 def staff(db: Session = Depends(get_db), _: User = Depends(manager)) -> list[dict]:
     rows = db.scalars(select(User).where(User.role.in_(STAFF_ROLES)).order_by(User.id))
     return [user_out(u, with_phone=True) for u in rows]
+
+
+@router.post("/management/staff")
+def add_staff(body: NewStaff, db: Session = Depends(get_db), _: User = Depends(manager)) -> dict:
+    """Staff without a password only receive alerts; with one they can also log in."""
+    if db.scalar(select(User.id).where(User.username == body.username)) is not None:
+        raise HTTPException(409, "Bu kullanıcı adı zaten var")
+    raw = body.phone.strip()
+    if raw and notify.normalize_phone(raw) is None:
+        raise HTTPException(422, "Geçerli bir cep telefonu girin (05XX XXX XX XX)")
+    if body.password and len(body.password) < 8:
+        raise HTTPException(422, "Parola en az 8 karakter olmalı")
+    user = User(
+        username=body.username,
+        full_name=body.full_name.strip(),
+        role=body.role,
+        phone=notify.normalize_phone(raw) if raw else None,
+        password_hash=hash_password(body.password) if body.password else None,
+    )
+    db.add(user)
+    db.commit()
+    return user_out(user, with_phone=True)
+
+
+@router.delete("/management/staff/{user_id}")
+def delete_staff(user_id: int, db: Session = Depends(get_db), me: User = Depends(manager)) -> dict:
+    target = db.get(User, user_id)
+    if target is None or target.role not in STAFF_ROLES:
+        raise HTTPException(404, "Personel bulunamadı")
+    if target.id == me.id:
+        raise HTTPException(409, "Kendi hesabınızı silemezsiniz")
+    history = db.scalar(
+        select(Incident.id)
+        .where(
+            or_(
+                Incident.assigned_to_id == user_id,
+                Incident.claimed_by_id == user_id,
+                Incident.emergency_called_by_id == user_id,
+            )
+        )
+        .limit(1)
+    )
+    if history is not None:
+        # The response record must keep who was assigned and who answered.
+        raise HTTPException(
+            409, "Bu kişinin olay kaydı var; silmek yerine 'Yerinde değil' olarak işaretleyin"
+        )
+    db.execute(delete(DutyShift).where(DutyShift.teacher_id == user_id))
+    for violation in db.scalars(select(Violation).where(Violation.user_id == user_id)):
+        violation.user_id = None
+    db.delete(target)
+    db.commit()
+    return {"deleted": user_id}
 
 
 @router.put("/management/staff/{user_id}/on-site")
