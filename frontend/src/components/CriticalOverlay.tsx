@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api";
 import { useAction } from "../hooks";
 import { alarm } from "../lib/alarm";
@@ -49,7 +50,8 @@ export function CriticalOverlay({ incidents, onChange, onReload }: Props) {
     else onReload();
   };
 
-  return (
+  // body'ye portal: .main'in transform animasyonu fixed öğe için kapsayıcı blok oluşturuyor.
+  return createPortal(
     <div className="overlay" role="alertdialog" aria-modal="true" aria-labelledby="alarm-title" aria-describedby="alarm-desc">
       <div className="overlay-box" aria-live="assertive">
         <div className="overlay-head">
@@ -119,6 +121,7 @@ export function CriticalOverlay({ incidents, onChange, onReload }: Props) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
