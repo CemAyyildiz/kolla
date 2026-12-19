@@ -385,7 +385,7 @@ td input { padding: 5px 8px; }
 .task-loc { font-size: 17px; color: var(--ink-2); }
 .task-threat { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .task-timer { font-weight: 500; }
-.task-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line-strong); }
+.task-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line-strong); }
 .task-actions .btn { min-height: 64px; font-size: 18px; }
 
 @media (prefers-reduced-motion: reduce) {

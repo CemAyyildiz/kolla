@@ -132,7 +132,8 @@ def notify_duty_teacher(inc: Incident, teacher: User, wait: bool = False) -> dic
     url = task_url(inc)
     body = (
         f"🟠 Nöbetçi: orta seviye olay\nYer: {inc.location.name} ({inc.location.detail})\n"
-        f"Durum: {inc.threat_type}\n{inc.summary}\n\nÜstlenmek için: {url}"
+        f"Durum: {inc.threat_type}\n{inc.summary}\n\n"
+        f"Bağlantıyı açmanız yeterli, gördüğünüz yönetime bildirilir:\n{url}"
     )
     return {"task_url": url, "whatsapp": send_whatsapp(teacher, body, wait)}
 

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
-import { Button, Countdown, ErrorBox, SeverityBadge, Spinner, StatusBadge } from "../components/ui";
+import { Button, ErrorBox, SeverityBadge, Spinner, StatusBadge } from "../components/ui";
 import { useAction, useLoad } from "../hooks";
 import { formatTime } from "../lib/format";
 
@@ -15,6 +15,15 @@ export default function TaskPage() {
     const t = setInterval(() => void reload(), 5000);
     return () => clearInterval(t);
   }, [reload]);
+
+  // Bağlantıyı açmak "gördüm, gidiyorum" demektir: öğretmen düğmeyle uğraşmaz, olaya gider.
+  // Yalnızca tarayıcıda çalışır; WhatsApp'ın bağlantı önizlemesi bunu tetikleyemez.
+  const acknowledged = useRef(false);
+  useEffect(() => {
+    if (!data?.can_claim || acknowledged.current) return;
+    acknowledged.current = true;
+    api.taskClaim(token).then(setData).catch(() => void reload());
+  }, [data?.can_claim, token, setData, reload]);
 
   if (loading && !data) return <div className="task"><Spinner full /></div>;
   if (error && !data)
@@ -60,9 +69,6 @@ export default function TaskPage() {
             Olay yerine gitmeyin. Öğrencileri uzaklaştırın; güvenlik ve yönetim bilgilendirildi.
           </p>
         )}
-        {inc.status === "open" && inc.deadline_at && (
-          <p className="task-timer">Üstlenmek için kalan süre: <Countdown deadline={inc.deadline_at} /></p>
-        )}
         {inc.has_evidence && !imgFailed && (
           <img
             className="evidence"
@@ -72,7 +78,9 @@ export default function TaskPage() {
           />
         )}
         {inc.claimed_by && (
-          <p className="ok" role="status">Üstlenen: {inc.claimed_by.full_name} ({formatTime(inc.claimed_at)})</p>
+          <p className="ok" role="status">
+            Gördüğünüz yönetime bildirildi ({formatTime(inc.claimed_at)}). Olay yerine gidin; bitince aşağıdan kapatın.
+          </p>
         )}
         {inc.status === "resolved" || inc.status === "closed" ? (
           <p className="ok" role="status">Bu olay çözüldü. Teşekkürler.</p>
@@ -84,13 +92,7 @@ export default function TaskPage() {
       </main>
       <footer className="task-actions">
         <Button
-          variant="primary" size="large" disabled={!data.can_claim} busy={busy === "claim"}
-          onClick={() => act("claim", () => api.taskClaim(token))}
-        >
-          İlgileniyorum
-        </Button>
-        <Button
-          size="large" disabled={!data.can_resolve} busy={busy === "resolve"}
+          variant="primary" size="large" disabled={!data.can_resolve} busy={busy === "resolve"}
           onClick={() => act("resolve", () => api.taskResolve(token))}
         >
           Çözüldü
