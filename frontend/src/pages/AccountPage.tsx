@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
-import { Button, Card, ErrorBox } from "../components/ui";
+import { toast } from "sonner";
+import { Button, Card, ErrorBox, PageHead } from "../components/ui";
 import { ROLE_LABEL } from "../lib/format";
 
 const MIN_LENGTH = 10;
@@ -29,6 +30,7 @@ export default function AccountPage() {
       setNext("");
       setAgain("");
       setDone(true);
+      toast.success("Parolanız değiştirildi");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -38,10 +40,7 @@ export default function AccountPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Hesap</h1>
-        <p className="muted">{user?.full_name} · {user ? ROLE_LABEL[user.role] : ""}</p>
-      </div>
+      <PageHead index="00" eyebrow="Hesap" title={user?.full_name ?? "Hesap"} lead={user ? ROLE_LABEL[user.role] : undefined} />
       <div className="grid grid-2">
         <Card title="Parola değiştir">
           <form className="stack" onSubmit={submit} noValidate>
@@ -71,7 +70,7 @@ export default function AccountPage() {
             {error && <ErrorBox message={error} />}
             {done && <p className="ok" role="status">Parolanız değiştirildi.</p>}
             <div>
-              <Button type="submit" variant="primary" busy={busy} disabled={!ready}>Parolayı değiştir</Button>
+              <Button type="submit" variant="ink" busy={busy} disabled={!ready}>Parolayı değiştir</Button>
             </div>
           </form>
         </Card>

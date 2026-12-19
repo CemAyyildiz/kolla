@@ -190,7 +190,7 @@ def _panel_url() -> str:
 def notify_duty_teacher(inc: Incident, teacher: User, wait: bool = False) -> dict:
     url = task_url(inc)
     body = (
-        f"🟠 Nöbetçi: orta seviye olay\nYer: {inc.location.name} ({inc.location.detail})\n"
+        f"🟠 Kolla: orta seviye olay\nYer: {inc.location.name} ({inc.location.detail})\n"
         f"Durum: {inc.threat_type}\n{inc.summary}\n\n"
         f"Olay yerine gidin; bir şeye basmanız gerekmez. Ayrıntı:\n{url}"
     )
@@ -203,7 +203,7 @@ def notify_duty_teacher(inc: Incident, teacher: User, wait: bool = False) -> dic
 def notify_critical(db: Session, inc: Incident, wait: bool = False) -> dict:
     """Critical alarm to everyone who may respond and is on site."""
     body = (
-        f"🔴 Nöbetçi: KRİTİK OLAY\nYer: {inc.location.name} ({inc.location.detail})\n"
+        f"🔴 Kolla: KRİTİK OLAY\nYer: {inc.location.name} ({inc.location.detail})\n"
         f"Durum: {inc.threat_type}\n{inc.summary}\n\nPanel: {_panel_url()}"
     )
     users = [user for role in RESPONDERS for user in routing.on_site(db, role)]
@@ -221,7 +221,7 @@ def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
         else "yanıtsız kritik olay size yükseltildi"
     )
     body = (
-        f"⏱ Nöbetçi: {headline}\nYer: {inc.location.name}\n"
+        f"⏱ Kolla: {headline}\nYer: {inc.location.name}\n"
         f"Durum: {inc.threat_type}\n\nPanel: {_panel_url()}"
     )
     users = routing.on_site(db, role)

@@ -1,7 +1,9 @@
-# Nöbetçi
+# Kolla
+
+> Proje geliştirme sırasında **Nöbetçi** adını taşıyordu. Ürün adı, "nöbetçi öğretmen" rolüyle karışmaması için **Kolla** ("kollamak") olarak değiştirildi; marka rehberi: [`docs/brand.md`](docs/brand.md).
 
 - **Takım Numarası:** Group 2
-- **Takım Üyeleri:** _doldurulacak_
+- **Takım Üyeleri:** Cem Ayyıldız, Batuhan Türk, Aydın Alp Boyacı
 - **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com (HTTPS'e yönlenir; canlı kamera HTTPS ister)
 - **Sunum / Slayt Linki (varsa):** _doldurulacak_
 
@@ -21,9 +23,9 @@ Her rolün kendi ekranı vardır. Parola hepsinde aynıdır: **`nobetci-demo-202
 
 ## Problem ve Çözüm
 
-Okullar her koridoru kameraya kaydediyor ama olay yaşanırken görüntüye bakan kimse yok; kayıtlar zarar oluştuktan sonra izleniyor, zorbalık tek tek anlara bölündüğü için görünmüyor ve geç kalınan müdahalenin izi tutulmuyor. Nöbetçi kamera karelerini izler, olayı ciddiyetine göre sınıflar ve saniyeler içinde doğru kişiye iletir: kritik olayda güvenlik ve yönetime alarm ile 112 için acil durum paketi, yaralanmasız kavgada en yakın nöbetçi öğretmene görev mesajı, olası zorbalıkta rehber öğretmene vaka dosyası. Yanıtsız kalan her adım kayda geçer ve ilçeye giden raporda görünür.
+Okullar her koridoru kameraya kaydediyor ama olay yaşanırken görüntüye bakan kimse yok; kayıtlar zarar oluştuktan sonra izleniyor, zorbalık tek tek anlara bölündüğü için görünmüyor ve geç kalınan müdahalenin izi tutulmuyor. Kolla kamera karelerini izler, olayı ciddiyetine göre sınıflar ve saniyeler içinde doğru kişiye iletir: kritik olayda güvenlik ve yönetime alarm ile 112 için acil durum paketi, yaralanmasız kavgada en yakın nöbetçi öğretmene görev mesajı, olası zorbalıkta rehber öğretmene vaka dosyası. Yanıtsız kalan her adım kayda geçer ve ilçeye giden raporda görünür.
 
-Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin veya öğretmenin yerini almaz, kimseye disiplin işlemi uygulamaz ve her saldırıyı engellediğini iddia etmez.
+Kolla bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin veya öğretmenin yerini almaz, kimseye disiplin işlemi uygulamaz ve her saldırıyı engellediğini iddia etmez.
 
 ## Agentic Mimari
 
@@ -54,7 +56,7 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
 
 ## Teknoloji Yığını ve Sunucu Yayını
 
-- **Frontend:** React 18, Vite, TypeScript, IBM Plex yazı tipi (siteyle birlikte sunulur)
+- **Frontend:** React 18, Vite, TypeScript; Radix UI (sekme, anahtar, ipucu), Motion (animasyon), Phosphor Icons, Sonner (bildirim), NumberFlow (canlı sayaç); Archivo ve Martian Mono yazı tipleri (siteyle birlikte sunulur)
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet yüz tespiti), httpx
 - **Veritabanı:** PostgreSQL 16. Şema Alembic göçleriyle sürümlenir ve açılışta uygulanır (`backend/app/migrations/`).
 - **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy + yedekleme). Veritabanı 6 saatte bir sıkıştırılmış olarak yedeklenir, 7 günden eski yedekler silinir (`deploy/backup.sh`). Sunucuda güvenlik duvarı yalnızca 22, 80 ve 443 numaralı kapıları açar; güvenlik güncellemeleri otomatik kurulur. Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
