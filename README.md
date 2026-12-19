@@ -75,6 +75,21 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
 
 Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://group2.gdgoncampusyu.com, group2.gdgoncampusyu.com` yazın; Caddy sertifikayı kendisi alır.
 
+## Personel Yönetimi
+
+Müdür ve müdür yardımcısı **Yönetim paneli → Nöbet ve personel** sekmesinden personel ekler ve siler; kayıtlar veritabanındaki `users` tablosunda tutulur. Parolasız eklenen kişi yalnızca bildirim alır, parola verilirse (en az 8 karakter) kendi ekranına giriş yapabilir. Olay kaydında adı geçen (görevlendirilen, üstlenen, 112'yi arayan) kişi silinemez; müdahale kaydı bozulmasın diye bunun yerine "Yerinde değil" olarak işaretlenir. Kişi kendi hesabını silemez.
+
+## Yerel ön filtre: model yalnızca gerektiğinde
+
+Soru: yapay zekâ 7/24 bütün kameraları mı izler? Hayır olmalı. Kameraları ücretsiz yerel kod izler; model yalnızca yeni bir durumda, yüzleri bulanık birkaç kareyle danışılan uzmandır. Tasarım `docs/superpowers/specs/2026-12-19-local-prefilter-design.md` dosyasındadır, uygulama `feat/local-prefilter` dalındadır:
+
+- Hareket ölçümü ve yüz bulanıklaştırma her karede çalışır; hareket yoksa başka hiçbir şey çalışmaz.
+- Hareket varsa okul sınıflarıyla sabitlenmiş YOLO-World modeli (ONNX, torch gerektirmez, ~40 ms/kare) kişileri ve tehlikeli nesneleri bulur.
+- Kadrajda kişi yoksa model hiç çağrılmaz: boş koridor, kapı, ışık değişimi ve gece bedavadır.
+- Kişi varsa model yalnızca yeni bir durumda çağrılır: kadraja yeni biri girdiğinde, iç içe iki kişide yoğun hareket sürdüğünde, biri yere düştüğünde ya da yerel model silah gördüğünde. Model "normal" dediği sahneyi 1 dakikadan 5 dakikaya uzayan aralıklarla yeniden kontrol eder.
+- İlk görüntü çağrısı açıkça "normal" derse olay ajan çalışmadan kapanır (yaklaşık 6 çağrı yerine 1).
+- Ölçüm: demo videolarında kişi tespiti telefon ekranı üzerinden de çalıştı; silah tespiti ise telefon ekranında başarısız oldu. Bu yüzden silah kararı yerel modele değil büyük modele bırakılır.
+
 ## Gizlilik
 
 - Yüz tanıma, kimlik tespiti ve öğrenci bazında profil yoktur. Örüntüler kişiye göre değil, yer ve saat dilimine göre tutulur.
@@ -90,14 +105,14 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 - **Yüz bulanıklaştırma kimliği tamamen gizlemez.** Kıyafet ve beden görünür kalır; çok küçük veya arkası dönük yüzler kaçabilir.
 - **Nesne tespiti isteğe bağlıdır.** `WITH_YOLO=0` iken ön filtre yalnızca hareket ölçer; kritik karar için gereken iki sinyal bu durumda görüntü modelinin iki bağımsız değerlendirmesinden gelir.
 - **Kritik olayda telefonla arama yoktur.** 30 saniyede üstlenilmeyen kritik alarm ekranlarda tekrarlanır ve zincirde yükselir; yönetimi telefonla arayan bir servis bağlı değildir.
-- **WhatsApp bildirimi demoda üçüncü taraf bir servisle çalışır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderir (mesajda görüntü yok; konum, olay türü ve bağlantı var). Demoda gönderim CallMeBot üzerinden yapılır: yalnızca kendi telefonundan izin mesajı atan numaralara gider, teslimat bir iki dakika gecikebilir ve metin o servisin sunucusundan geçer; gerçek okul kullanımı için uygun değildir. Resmî yollar da kodda hazırdır ve gerçek hesapla denendi ama hesap onayı gerektirdi: Twilio deneme hesabı serbest metni reddetti (`21654 ContentSid Required`), Meta WhatsApp Cloud API yeni işletme hesabını kilitledi (`131031 Business Account locked`). Panel bildirimleri ve nöbetçi öğretmenin görev bağlantısı WhatsApp'tan bağımsız çalışır.
+- **WhatsApp bildirimi demoda üçüncü taraf bir servisle çalışır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderir (mesajda görüntü yok; konum, olay türü ve bağlantı var). Demoda gönderim CallMeBot üzerinden yapılır: yalnızca kendi telefonundan izin mesajı atan numaralara gider, teslimat bir iki dakika gecikebilir ve metin o servisin sunucusundan geçer; gerçek okul kullanımı için uygun değildir. Resmî yollar da kodda hazırdır ve gerçek hesapla denendi ama hesap onayı gerektirdi: Twilio deneme hesabı serbest metni reddetti (`21654 ContentSid Required`), Meta WhatsApp Cloud API yeni işletme hesabını kilitledi (`131031 Business Account locked`). CallMeBot bir numaraya 4 saatte yalnızca 16 mesajı hemen iletir, fazlasını sıraya alıp geciktirir. Bu yüzden aynı numarayı paylaşan personele mesaj bir kez gider, bir olay için mesaj almış numaraya o olayın yükseltmeleri tekrar gönderilmez ve servis yoğunluk hatası verirse gönderim 3 ve 8 saniye sonra yeniden denenir. Panel bildirimleri ve nöbetçi öğretmenin görev bağlantısı WhatsApp'tan bağımsız çalışır.
 - **Telefondan video oynatma bir demo ayarıdır.** `SCREEN_REPLAY_DEMO=true` iken kameraya tutulan ekrandaki görüntü sahnenin kendisi sayılır. Gerçek kullanımda kapalı olmalıdır; açıkken ekranda gösterilen herhangi bir görüntü olay üretebilir.
 - **Sınıflandırma bir dil-görüntü modelinin yorumudur.** Yanlış alarm ve kaçan olay mümkündür; sistem bu yüzden her kararı gerekçesiyle kaydeder ve son kararı insana bırakır. Bıçaklı kritik senaryo otomatik testlerle doğrulanmıştır; gerçek modelle sınırlı sayıda sahnede denenmiştir.
 - **Tek sunucu, tek süreç.** Kamera kare tamponu, tetikleme sayaçları, giriş denemesi sınırı ve canlı bildirim kanalı API sürecinin belleğindedir. API yeniden başlarsa o anki klipler kaybolur ve ikinci bir sunucu eklenemez; ölçeklemek için bu durumun Redis gibi ortak bir depoya taşınması gerekir. Her güncelleme siteyi yaklaşık yarım dakika kapatır.
 - **Yedekler aynı sunucudadır.** Diskin kendisi kaybolursa yedekler de gider; başka bir yere kopyalama kurulmamıştır.
-- **Oturum anahtarı tarayıcının yerel deposunda tutulur** ve canlı bağlantıda adres satırında taşınır. Sayfaya sızan bir betik anahtarı okuyabilir; `HttpOnly` çereze geçiş yapılmamıştır. Demo hesapları ortak bir parolayla açılır; kullanıcı ekleme ve iki adımlı doğrulama yoktur.
+- **Oturum anahtarı tarayıcının yerel deposunda tutulur** ve canlı bağlantıda adres satırında taşınır. Sayfaya sızan bir betik anahtarı okuyabilir; `HttpOnly` çereze geçiş yapılmamıştır. Demo hesapları ortak bir parolayla açılır; iki adımlı doğrulama yoktur.
 - **İzleme sınırlıdır.** Kapsayıcı sağlık denetimi veritabanını da yoklar ve hatalar kayda geçer, ama hata takibi ve uyarı servisi bağlı değildir.
-- **Model maliyeti yalnızca bekleme süresiyle sınırlanır.** Bir kamera 20 saniyede en fazla bir klip gönderir (klip başına 3-5 model isteği); günlük kota sınırı yoktur. Kota biterse olaylar "manuel inceleme" olarak yönetime düşer.
+- **Canlı sürümde model çağrısı hareketle tetiklenir.** Bir kamera 20 saniyede en fazla bir klip gönderir (klip başına 3-5 model isteği); günlük kota sınırı yoktur. Kota biterse olaylar "manuel inceleme" olarak yönetime düşer. Modelin yalnızca yeni bir durumda çağrıldığı yerel ön filtre `feat/local-prefilter` dalında geliştiriliyor (aşağıdaki "Yerel ön filtre" bölümü); canlıya henüz alınmadı.
 - **Testler kuralları doğrular, modelin isabetini değil.** 101 backend testi yazılmış senaryolu sahte bir modelle çalışır; gerçek modelin doğruluk ve yanlış alarm oranı ölçülmemiştir. Arayüzün uçtan uca tarayıcı testi yoktur.
 - **"Kavga bitti" kararı kameranın gördüğüne dayanır.** Kavga kadraj dışına taşınırsa ya da kamera o anı kaçırırsa olay bitmiş sayılabilir; bu yüzden olay kaydı silinmez, yönetim panelinde görünür kalır ve bir yetkili sonradan not ekleyip kapatır.
 - **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
