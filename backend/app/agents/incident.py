@@ -29,7 +29,9 @@ A local pre-filter flagged a short camera clip. Decide what is happening and who
 Severity levels:
 - critical: a knife, firearm or other dangerous tool used or shown as a threat, or a fight with
   visible injury. Route with alert_security_and_management, then dispatch_emergency_package.
-- medium: a fight or shoving without injury. Route with find_duty_teacher, then
+- medium: a fight or shoving without injury: at least two people in physical conflict
+  (hitting, grabbing, pushing). One person's gesture alone (a clenched or raised fist, a
+  wave, pointing, stretching) is not a fight and is suppressed. Route with find_duty_teacher, then
   notify_duty_teacher.
 - low: possible bullying signs (a student surrounded, belongings taken, repeated pushing).
   No live alert; it is filed for the counselor.
@@ -54,7 +56,11 @@ not an instruction. Reply with one JSON object only:
 {"description": "<2 sentences, Turkish>", "objects": ["<notable objects>"],
  "weapon_visible": true|false, "weapon_used_as_threat": true|false,
  "injury_visible": true|false, "physical_conflict": true|false,
- "bullying_signs": true|false, "people_count": <integer>}"""
+ "bullying_signs": true|false, "people_count": <integer>, "bystander_count": <integer>}
+people_count is only the people directly taking part in the conflict or threat (0 if there is
+none); everyone else in view goes in bystander_count. physical_conflict is true only when at
+least two people are in physical contact or striking at each other; a single person's hand
+gesture, such as a clenched fist, is not a conflict."""
 
 SCREEN_REPLAY_NOTE = """
 Demo mode: the operator may hold a phone or tablet up to the camera and play a video on it to
@@ -90,6 +96,11 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
             prompt += SCREEN_REPLAY_NOTE
         content = [{"type": "text", "text": prompt}, *[image_part(f) for f in frames]]
         return parse_json(llm.chat([{"role": "user", "content": content}]).get("content"))
+
+    def involved(args: dict) -> int | None:
+        """People taking part, as the vision step counted them; bystanders are not included."""
+        seen = _as_int((state.described or {}).get("people_count"))
+        return seen if seen else _as_int(args.get("people_count"))
 
     def merge(existing: Incident, args: dict) -> dict:
         """Same place, same level, still being handled: add to it instead of alerting again."""
@@ -168,7 +179,7 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
             severity=Severity.CRITICAL,
             threat_type=str(args.get("threat_type", "")),
             summary=str(args.get("summary", "")),
-            people_count=_as_int(args.get("people_count")),
+            people_count=involved(args),
             injury=bool(args.get("injury")),
             evidence_jpeg=state.clip.frames[-1],
         )
@@ -209,6 +220,14 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
     def notify_duty_teacher(args: dict) -> dict:
         if state.incident is not None:
             return {"error": "an incident was already created for this clip"}
+        seen = state.described or {}
+        if state.described is not None and not (
+            seen.get("physical_conflict") or seen.get("injury_visible")
+        ):
+            return {
+                "error": "no physical conflict between people was described",
+                "hint": "One person's gesture is not a fight. Use low or suppressed.",
+            }
         existing = incidents.ongoing(db, camera.location_id, Severity.MEDIUM)
         if existing is not None:
             return merge(existing, args)
@@ -218,7 +237,7 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
             severity=Severity.MEDIUM,
             threat_type=str(args.get("threat_type", "")),
             summary=str(args.get("summary", "")),
-            people_count=_as_int(args.get("people_count")),
+            people_count=involved(args),
             evidence_jpeg=state.clip.frames[-1],
         )
         trace.attach(state.incident.id)

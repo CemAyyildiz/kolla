@@ -286,3 +286,27 @@ def test_new_incident_is_opened_once_the_old_one_is_resolved(db, camera, user):
     first = agent.run(db, fight(), clip(camera("Koridor")))
     incidents.resolve(db, first, user("mudury"))
     assert agent.run(db, fight(), clip(camera("Koridor"))).id != first.id
+
+
+def test_a_lone_fist_is_not_routed_as_a_fight(db, camera):
+    gesture = {**CALM, "description": "Bir kişi yumruğunu sıkıyor.", "people_count": 0}
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say(gesture),
+        call("notify_duty_teacher", threat_type="Kavga", summary="Yumruk"),
+        call("log_incident", severity="suppressed", rationale="Tek kişinin el hareketi."),
+    )
+    inc = agent.run(db, llm, clip(camera("Koridor")))
+    assert inc.severity == "suppressed"
+    assert db.scalars(select(Incident).where(Incident.severity == "medium")).all() == []
+
+
+def test_people_count_is_those_involved_not_everyone_in_view(db, camera):
+    seen = {**FIGHT, "people_count": 3, "bystander_count": 9}
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say(seen),
+        call("notify_duty_teacher", threat_type="Kavga", summary="Üç kişi", people_count=12),
+        call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+    )
+    assert agent.run(db, llm, clip(camera("Koridor"))).people_count == 3

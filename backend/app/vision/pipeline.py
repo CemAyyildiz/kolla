@@ -18,9 +18,11 @@ from .blur import FaceBlurrer
 from .prefilter import MotionMeter, ObjectDetector, Signals
 
 log = logging.getLogger(__name__)
-BUFFER_FRAMES = 8
-POST_TRIGGER_FRAMES = 2
-CLIP_FRAMES = 4
+# At ~4 frames a second the buffer holds about three seconds leading up to the trigger;
+# one frame after it is enough, so the clip shows the event and not its aftermath.
+BUFFER_FRAMES = 12
+POST_TRIGGER_FRAMES = 1
+CLIP_FRAMES = 5
 MAX_WIDTH = 960
 
 

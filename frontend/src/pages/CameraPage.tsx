@@ -5,7 +5,7 @@ import { useAction, useLoad } from "../hooks";
 import { pretty } from "../lib/format";
 import type { FrameResult } from "../types";
 
-const FRAME_INTERVAL_MS = 700;
+const FRAME_INTERVAL_MS = 250;
 const FRAME_WIDTH = 640;
 
 function signalList(signals: unknown): string[] {
