@@ -1,0 +1,230 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, api, errorMessage } from "../api";
+import { Button, Card, Empty, ErrorBox, Spinner } from "../components/ui";
+import { useAction, useLoad } from "../hooks";
+import { pretty } from "../lib/format";
+import type { FrameResult } from "../types";
+
+const FRAME_INTERVAL_MS = 700;
+const FRAME_WIDTH = 640;
+
+function signalList(signals: unknown): string[] {
+  if (!signals) return [];
+  if (Array.isArray(signals)) return signals.map((s) => (typeof s === "string" ? s : pretty(s)));
+  if (typeof signals === "object") {
+    return Object.entries(signals as Record<string, unknown>)
+      .filter(([, v]) => v !== null && v !== false && !(Array.isArray(v) && v.length === 0))
+      .map(([k, v]) => `${k}: ${typeof v === "number" ? Number(v.toFixed(3)) : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : pretty(x))).join(", ") : pretty(v)}`);
+  }
+  return [String(signals)];
+}
+
+export default function CameraPage() {
+  const cameras = useLoad(() => api.cameras(), []);
+  const [cameraId, setCameraId] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [result, setResult] = useState<FrameResult | null>(null);
+  const [sent, setSent] = useState(0);
+  const [lastTrigger, setLastTrigger] = useState<number | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const inFlight = useRef(false);
+  const upload = useAction();
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cameraId === null && cameras.data?.length) setCameraId(cameras.data[0].id);
+  }, [cameras.data, cameraId]);
+
+  const stop = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setRunning(false);
+  }, []);
+
+  useEffect(() => stop, [stop]);
+
+  const start = async () => {
+    setCamError(null);
+    setSendError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCamError("Bu tarayıcı kameraya erişemiyor. Kamera yalnızca localhost veya HTTPS üzerinde açılır; bunun yerine video yükleyebilirsiniz.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "environment" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => undefined);
+      }
+      setRunning(true);
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      setCamError(
+        name === "NotAllowedError"
+          ? "Kamera izni verilmedi. Tarayıcı ayarlarından izin verip yeniden deneyin."
+          : name === "NotFoundError"
+            ? "Bu cihazda kamera bulunamadı."
+            : `Kamera açılamadı: ${errorMessage(err)}`,
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!running || cameraId === null) return;
+    const tick = () => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!video || !canvas || inFlight.current || video.readyState < 2 || !video.videoWidth) return;
+      const scale = Math.min(1, FRAME_WIDTH / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      inFlight.current = true;
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            inFlight.current = false;
+            return;
+          }
+          api
+            .sendFrame(cameraId, blob)
+            .then((res) => {
+              setResult(res);
+              setSent((n) => n + 1);
+              setSendError(null);
+              if (res.triggered) setLastTrigger(Date.now());
+            })
+            .catch((err) => {
+              setSendError(errorMessage(err));
+              if (err instanceof ApiError && (err.status === 401 || err.status === 403)) stop();
+            })
+            .finally(() => {
+              inFlight.current = false;
+            });
+        },
+        "image/jpeg",
+        0.8,
+      );
+    };
+    const timer = setInterval(tick, FRAME_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [running, cameraId, stop]);
+
+  const signals = signalList(result?.signals);
+  const recentlyTriggered = lastTrigger !== null && Date.now() - lastTrigger < 8000;
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Kamera</h1>
+        <p className="muted">
+          Ham görüntü bu cihazdan çıkmaz ve diske yazılmaz. Sunucu ön filtreyi çalıştırır, yüzleri bulanıklaştırır ve
+          yalnızca şüpheli anda bulanık kareyi görüntü modeline gönderir.
+        </p>
+      </div>
+      {cameras.loading && !cameras.data && <Spinner />}
+      {cameras.error && <ErrorBox message={cameras.error} onRetry={cameras.reload} />}
+      {cameras.data && cameras.data.length === 0 && <Empty title="Tanımlı kamera yok" />}
+      {cameras.data && cameras.data.length > 0 && (
+        <>
+          <Card>
+            <div className="row">
+              <div className="inline-field">
+                <label htmlFor="camera">Kamera ve konum</label>
+                <select id="camera" value={cameraId ?? ""} onChange={(e) => setCameraId(Number(e.target.value))}>
+                  {cameras.data.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name} — {c.location.name}</option>
+                  ))}
+                </select>
+              </div>
+              {running ? (
+                <Button variant="danger" onClick={stop}>Yayını durdur</Button>
+              ) : (
+                <Button variant="primary" onClick={start} disabled={cameraId === null}>Kamerayı başlat</Button>
+              )}
+              <span className={running ? "live live-open" : "live live-closed"}>
+                <span className="live-dot" aria-hidden="true" />
+                {running ? `Yayında · ${sent} kare gönderildi` : "Durduruldu"}
+              </span>
+            </div>
+            {camError && <ErrorBox message={camError} />}
+            {sendError && <ErrorBox message={`Kare gönderilemedi: ${sendError}`} />}
+          </Card>
+
+          <div className="grid grid-2 split">
+            <Card title="Ham görüntü (yalnızca bu cihazda)">
+              <div className="frame">
+                <video ref={videoRef} muted playsInline aria-label="Ham kamera görüntüsü" />
+                {!running && <div className="frame-placeholder">Kamera kapalı</div>}
+              </div>
+              <canvas ref={canvasRef} hidden />
+            </Card>
+            <Card title="Modele giden kare (yüzler bulanık)">
+              <div className="frame">
+                {result?.blurred_jpeg_b64 ? (
+                  <img src={`data:image/jpeg;base64,${result.blurred_jpeg_b64}`} alt="Yüzleri bulanıklaştırılmış kare" />
+                ) : (
+                  <div className="frame-placeholder">Henüz kare işlenmedi</div>
+                )}
+              </div>
+            </Card>
+          </div>
+
+          <Card title="Ön filtre durumu">
+            <div className="stats" aria-live="polite">
+              <div className="stat"><span>Bulanıklaştırılan yüz</span><b>{result ? result.faces : "—"}</b></div>
+              <div className={`stat ${result?.triggered || recentlyTriggered ? "stat-alert" : ""}`}>
+                <span>Tetik</span>
+                <b>{result?.triggered ? "Tetiklendi" : recentlyTriggered ? "Az önce tetiklendi" : result ? "Sakin" : "—"}</b>
+              </div>
+            </div>
+            {signals.length > 0 ? (
+              <ul className="chips">{signals.map((s, i) => <li key={i} className="chip">{s}</li>)}</ul>
+            ) : (
+              <p className="muted">Sinyal yok.</p>
+            )}
+            {(result?.triggered || recentlyTriggered) && (
+              <p className="alert alert-warn">Olay agent'ı çalıştırıldı. Sonucu yönetim panelindeki “Agent karar izi” sekmesinden izleyin.</p>
+            )}
+          </Card>
+
+          <Card title="Video yükle">
+            <p className="muted">Kısa bir video dosyası yüklendiğinde sunucu kareleri örnekleyip aynı hattan geçirir.</p>
+            <form
+              className="row"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!file || cameraId === null) return;
+                setUploadMsg(null);
+                const res = await upload.run("up", () => api.uploadVideo(cameraId, file));
+                if (res) setUploadMsg(`${res.frames_queued} kare işlenmek üzere sıraya alındı.`);
+              }}
+            >
+              <div className="inline-field">
+                <label htmlFor="video">Video dosyası</label>
+                <input id="video" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              </div>
+              <Button type="submit" variant="primary" busy={upload.busy === "up"} disabled={!file || cameraId === null}>
+                Yükle ve işle
+              </Button>
+            </form>
+            {upload.error && <ErrorBox message={upload.error} onRetry={upload.clearError} />}
+            {uploadMsg && <p className="ok" role="status">{uploadMsg}</p>}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
