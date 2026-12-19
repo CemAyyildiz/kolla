@@ -395,3 +395,5 @@ td input { padding: 5px 8px; }
 /* Sayfa başlığındaki sekmeler: başlığın çizgisi yeter, ikinci çizgi olmaz. */
 .page-head .tabs { border-bottom: 0; }
 .page-head .tab { margin-bottom: 0; padding: 4px 0; }
+.user-meta a { color: inherit; text-decoration: none; }
+.user-meta a:hover strong { text-decoration: underline; text-underline-offset: 3px; }

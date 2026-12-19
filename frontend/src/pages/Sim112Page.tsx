@@ -1,4 +1,7 @@
+import { Navigate } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
+import { CAMERA_ROLES, canAccess, homeFor } from "../lib/roles";
 import { Empty, ErrorBox, Field, Spinner } from "../components/ui";
 import { useLoad } from "../hooks";
 import { LiveProvider, useLiveEvent, useLiveStatus } from "../live";
@@ -100,9 +103,14 @@ function Console() {
   );
 }
 
+/** Konsol olay ayrıntısı gösterdiği için yalnızca giriş yapmış saha personeline açıktır. */
 export default function Sim112Page() {
+  const { user, token, loading } = useAuth();
+  if (loading) return <Spinner label="Oturum denetleniyor…" full />;
+  if (!user || !token) return <Navigate to="/giris" replace state={{ from: "/112" }} />;
+  if (!canAccess(user.role, CAMERA_ROLES)) return <Navigate to={homeFor(user.role)} replace />;
   return (
-    <LiveProvider token="public-112">
+    <LiveProvider token={token}>
       <Console />
     </LiveProvider>
   );

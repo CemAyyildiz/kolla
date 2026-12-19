@@ -38,16 +38,19 @@ def make(db, camera, severity, place="Koridor"):
 # --- 112 simulation console ---------------------------------------------------------------
 
 
-def test_package_reaches_console_only_through_authenticated_webhook(client, db, camera):
+def test_package_reaches_console_only_through_authenticated_webhook(client, login, db, camera):
     inc = make(db, camera, Severity.CRITICAL)
     pkg = emergency.build_package(db, inc)
-    assert client.get("/api/sim112/packages").json() == []
+    staff = login("guvenlik")
+    assert client.get("/api/sim112/packages").status_code == 401, "console needs a login"
+    assert client.get("/api/sim112/packages", headers=login("ilce")).status_code == 403
+    assert client.get("/api/sim112/packages", headers=staff).json() == []
     body = {"package_id": pkg.id}
     assert client.post("/api/sim112/packages", json=body).status_code == 401
     wrong = {"X-Webhook-Secret": "guess"}
     assert client.post("/api/sim112/packages", json=body, headers=wrong).status_code == 401
     assert client.post("/api/sim112/packages", json=body, headers=SECRET).status_code == 201
-    listed = client.get("/api/sim112/packages").json()
+    listed = client.get("/api/sim112/packages", headers=staff).json()
     assert len(listed) == 1 and listed[0]["simulation"] is True
     assert set(listed[0]["payload"]) >= {
         "school_name",
@@ -80,7 +83,8 @@ def test_console_shows_who_called_112(client, login, db, camera):
     inc = make(db, camera, Severity.CRITICAL)
     emergency.dispatch(db, emergency.build_package(db, inc))
     client.post(f"/api/incidents/{inc.id}/call-112", headers=login("mudury"))
-    assert client.get("/api/sim112/packages").json()[0]["called_by"]["full_name"] == "Zeynep Arslan"
+    listed = client.get("/api/sim112/packages", headers=login("mudury")).json()
+    assert listed[0]["called_by"]["full_name"] == "Zeynep Arslan"
 
 
 # --- duty teacher task link ---------------------------------------------------------------
@@ -139,19 +143,19 @@ def test_management_sees_task_link_but_security_does_not(client, login, db, came
 # --- live events --------------------------------------------------------------------------
 
 
-def test_websocket_rejects_bad_token_and_filters_by_role(client, login, db, camera):
-    with pytest.raises(WebSocketDisconnect), client.websocket_connect("/api/ws?token=garbage"):
-        pass
+def test_websocket_rejects_bad_token_and_anonymous_console(client, login, db, camera):
+    for token in ("garbage", "public-112"):
+        with (
+            pytest.raises(WebSocketDisconnect),
+            client.websocket_connect(f"/api/ws?token={token}"),
+        ):
+            pass
     guard = login("guvenlik")["Authorization"].split()[1]
-    with (
-        client.websocket_connect(f"/api/ws?token={guard}") as as_guard,
-        client.websocket_connect("/api/ws?token=public-112") as as_112,
-    ):
+    with client.websocket_connect(f"/api/ws?token={guard}") as as_guard:
         inc = make(db, camera, Severity.CRITICAL)
         assert as_guard.receive_json()["type"] == "incident.created"
         emergency.dispatch(db, emergency.build_package(db, inc))
-        first_for_112 = as_112.receive_json()
-        assert first_for_112["type"] == "emergency.package", "112 console must not see incidents"
+        assert as_guard.receive_json()["type"] == "emergency.package"
 
 
 def test_counselor_socket_gets_no_incident_events(client, login, db, camera):

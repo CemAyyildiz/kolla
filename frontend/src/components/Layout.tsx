@@ -46,7 +46,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {status === "open" ? "Canlı" : status === "connecting" ? "Bağlanıyor" : "Bağlantı koptu"}
           </span>
           <div className="user-meta">
-            <strong>{user.full_name}</strong>
+            <NavLink to="/hesap" title="Parolanızı değiştirin"><strong>{user.full_name}</strong></NavLink>
             <span>{ROLE_LABEL[user.role]}</span>
           </div>
           <button

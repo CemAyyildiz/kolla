@@ -33,6 +33,19 @@ services:
       db:
         condition: service_healthy
 
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - backups:/backups
+      - ./deploy/backup.sh:/backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "/backup.sh"]
+
   web:
     build:
       context: .
@@ -50,5 +63,6 @@ services:
 
 volumes:
   db-data:
+  backups:
   evidence:
   caddy-data:

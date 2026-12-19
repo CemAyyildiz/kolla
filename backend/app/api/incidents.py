@@ -242,7 +242,8 @@ def _package(db: Session, package_id: int) -> EmergencyPackage:
 
 
 @router.get("/sim112/packages")
-def sim_packages(db: Session = Depends(get_db)) -> list[dict]:
+def sim_packages(db: Session = Depends(get_db), _: User = Depends(responder)) -> list[dict]:
+    """The simulated console shows incident details, so it is only open to on-site staff."""
     rows = db.scalars(
         select(EmergencyPackage)
         .where(EmergencyPackage.delivered_at.is_not(None))

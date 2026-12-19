@@ -14,6 +14,7 @@ import CounselorPage from "./pages/CounselorPage";
 import DistrictPage from "./pages/DistrictPage";
 import Sim112Page from "./pages/Sim112Page";
 import TaskPage from "./pages/TaskPage";
+import AccountPage from "./pages/AccountPage";
 
 function Protected({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user, token, loading } = useAuth();
@@ -46,6 +47,10 @@ export default function App() {
       <Route path="/kamera" element={<Protected roles={CAMERA_ROLES}><CameraPage /></Protected>} />
       <Route path="/rehberlik" element={<Protected roles={["counselor"]}><CounselorPage /></Protected>} />
       <Route path="/ilce" element={<Protected roles={["district"]}><DistrictPage /></Protected>} />
+      <Route
+        path="/hesap"
+        element={<Protected roles={[...CAMERA_ROLES, "counselor", "district"]}><AccountPage /></Protected>}
+      />
       <Route path="*" element={<Home />} />
     </Routes>
   );

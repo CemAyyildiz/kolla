@@ -3,14 +3,14 @@ from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .. import runtime
 from ..config import get_settings
 from ..db import get_db
 from ..models import Role, User
-from ..security import create_access_token, current_user, verify_password
+from ..security import create_access_token, current_user, hash_password, verify_password
 from ..serializers import user_out
 from ..services import notify
 
@@ -50,6 +50,29 @@ def login(body: LoginBody, request: Request, db: Session = Depends(get_db)) -> d
     return {"access_token": create_access_token(user), "user": user_out(user)}
 
 
+class PasswordBody(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/auth/password", status_code=204)
+def change_password(
+    body: PasswordBody,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    client = request.client.host if request.client else "?"
+    attempts = _throttle(f"{client}:pw:{user.username}")
+    if not verify_password(body.current_password, user.password_hash):
+        attempts.append(time.monotonic())
+        raise HTTPException(400, "Mevcut parola hatalı")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "Yeni parola eskisinden farklı olmalı")
+    user.password_hash = hash_password(body.new_password)
+    db.commit()
+
+
 @router.get("/auth/me")
 def me(user: User = Depends(current_user)) -> dict:
     return user_out(user)
@@ -74,5 +97,10 @@ def public_settings() -> dict:
 
 
 @router.get("/health")
-def health() -> dict:
+def health(db: Session = Depends(get_db)) -> dict:
+    """Used by the container health check: fails when the database cannot be reached."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, "Veritabanına ulaşılamıyor") from exc
     return {"status": "ok"}

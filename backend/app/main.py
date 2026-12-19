@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -7,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db as database
+from . import migrate
 from .agents.oversight import EscalationLoop
 from .api import auth, cameras, incidents, roles, ws
 from .config import get_settings
@@ -26,20 +28,48 @@ def purge_old_evidence(folder: str, days: int) -> int:
     return removed
 
 
+class RetentionLoop:
+    """Deletes expired evidence on a schedule, not only when the service happens to restart."""
+
+    def __init__(self, folder: str, days: int, every_s: float = 3600.0) -> None:
+        self._folder, self._days, self._every_s = folder, days, every_s
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="retention", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                removed = purge_old_evidence(self._folder, self._days)
+                if removed:
+                    log.info("retention: deleted %s expired evidence frame(s)", removed)
+            except OSError:
+                log.exception("retention run failed")
+            if self._stop.wait(self._every_s):
+                return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.validate_for_production()
-    database.Base.metadata.create_all(database.engine)
+    migrate.run(database.engine)
     with database.SessionLocal() as session:
         seed(session)
-    purge_old_evidence(settings.evidence_dir, settings.retention_days)
+    retention = RetentionLoop(settings.evidence_dir, settings.retention_days)
+    retention.start()
     loop = EscalationLoop(database.SessionLocal, settings.escalation_tick_s)
     loop.start()
     try:
         yield
     finally:
         loop.stop()
+        retention.stop()
 
 
 def create_app() -> FastAPI:

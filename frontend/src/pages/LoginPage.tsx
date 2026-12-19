@@ -74,7 +74,7 @@ export default function LoginPage() {
             ))}
           </ul>
           <p>Nöbetçi öğretmen giriş yapmaz; görev bağlantısıyla telefonundan yanıt verir.</p>
-          <p><a href="/112">112 simülasyon konsolunu aç →</a></p>
+          <p>112 simülasyon konsolu giriş yaptıktan sonra üst menüden açılır.</p>
         </aside>
       </div>
     </div>

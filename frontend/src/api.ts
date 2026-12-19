@@ -141,6 +141,8 @@ export const api = {
   login: (username: string, password: string) =>
     request<{ access_token: string; user: User }>("/auth/login", { json: { username, password }, auth: false }),
   me: () => request<User>("/auth/me"),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/password", { json: { current_password, new_password } }),
   settings: () => request<PublicSettings>("/settings/public", { auth: false }),
 
   cameras: () => request<Camera[]>("/cameras"),
@@ -172,7 +174,7 @@ export const api = {
     request<TaskView>(`/task/${encodeURIComponent(token)}/resolve`, { method: "POST", auth: false }),
   taskEvidenceUrl: (token: string) => `${API_BASE}/task/${encodeURIComponent(token)}/evidence`,
 
-  packages: () => request<EmergencyPackage[]>("/sim112/packages", { auth: false }),
+  packages: () => request<EmergencyPackage[]>("/sim112/packages"),
 
   caseFiles: () => request<CaseFile[]>("/counselor/case-files"),
   caseFile: (id: number) => request<CaseFile>(`/counselor/case-files/${id}`),
