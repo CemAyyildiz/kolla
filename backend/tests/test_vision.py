@@ -97,6 +97,45 @@ def test_cameras_do_not_share_state():
     assert {c.camera_id for c in clips} == {1}
 
 
+def test_trigger_emits_immediately_and_selects_peak_motion_frame_as_evidence():
+    clips = []
+    pipeline = Pipeline(on_clip=clips.append, detector=FakeDetector())
+    still = np.full((240, 320, 3), 90, np.uint8)
+    for i in range(6):
+        assert not pipeline.ingest(1, still, float(i) * 0.25).triggered
+
+    big_impact = still.copy()
+    cv2.rectangle(big_impact, (10, 10), (310, 230), (255, 255, 255), -1)
+    smaller_follow = big_impact.copy()
+    cv2.rectangle(smaller_follow, (20, 20), (140, 140), (90, 90, 90), -1)
+    aftermath = np.zeros((240, 320, 3), np.uint8)
+
+    peak_res = pipeline.ingest(1, big_impact, 1.5)
+    assert not peak_res.triggered
+    trig_res = pipeline.ingest(1, smaller_follow, 1.75)
+    assert trig_res.triggered
+    assert len(clips) == 1, "clip must emit on trigger without waiting for aftermath frames"
+
+    after_res = pipeline.ingest(1, aftermath, 2.0)
+    assert not after_res.triggered
+    assert after_res.blurred_jpeg not in clips[0].frames
+    assert clips[0].evidence_frame == peak_res.blurred_jpeg
+
+
+def test_stream_gap_drops_stale_frames_from_previous_session():
+    clips = []
+    pipeline = Pipeline(on_clip=clips.append, detector=FakeDetector())
+    old_jpegs = {pipeline.ingest(1, scene(i), float(i) * 0.25).blurred_jpeg for i in range(8)}
+    assert len(clips) == 1
+
+    new_jpegs = {
+        pipeline.ingest(1, scene(20 + i), 30.0 + float(i) * 0.25).blurred_jpeg for i in range(4)
+    }
+    assert len(clips) == 2
+    assert set(clips[1].frames).issubset(new_jpegs)
+    assert old_jpegs.isdisjoint(clips[1].frames)
+
+
 def test_frame_endpoint_returns_blurred_preview(client, login, camera):
     runtime.reset_pipeline(Pipeline(on_clip=lambda clip: None, detector=FakeDetector()))
     response = client.post(
