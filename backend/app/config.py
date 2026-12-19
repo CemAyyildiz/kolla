@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_whatsapp_from: str = ""
+    # Meta WhatsApp Cloud API; takes precedence over Twilio when both are set.
+    meta_wa_token: str = ""
+    meta_wa_phone_id: str = ""
+    meta_graph_version: str = "v21.0"
 
     evidence_dir: str = "data/evidence"
     retention_days: int = 30

@@ -109,3 +109,43 @@ def test_management_can_set_and_clear_phone_numbers(client, login, user):
         client.put(url, json={"phone": "0532 123 45 67"}, headers=login("guvenlik")).status_code
         == 403
     )
+
+
+def test_meta_cloud_api_is_preferred_and_gets_plain_text(db, camera, user, twilio, monkeypatch):
+    sent = []
+
+    def handler(request):
+        sent.append((str(request.url), request.headers["authorization"], request.read()))
+        return httpx.Response(200, json={"messages": [{"id": "wamid.1"}]})
+
+    s = get_settings()
+    monkeypatch.setattr(s, "meta_wa_token", "meta-token")
+    monkeypatch.setattr(s, "meta_wa_phone_id", "12345")
+    monkeypatch.setattr(notify, "_transport", httpx.MockTransport(handler))
+    inc = incidents.create_incident(
+        db, camera=camera("Koridor"), severity=Severity.MEDIUM, threat_type="İtişme"
+    )
+    assert notify.provider() == "meta"
+    notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)
+    url, auth, body = sent[0]
+    assert url == "https://graph.facebook.com/v21.0/12345/messages" and auth == "Bearer meta-token"
+    assert b'"to":"905550000005"' in body.replace(b" ", b"") and b'"type":"text"' in body.replace(
+        b" ", b""
+    )
+    assert twilio == []
+
+
+def test_meta_rejection_is_logged_not_raised(db, camera, user, monkeypatch, caplog):
+    s = get_settings()
+    monkeypatch.setattr(s, "meta_wa_token", "t")
+    monkeypatch.setattr(s, "meta_wa_phone_id", "1")
+    monkeypatch.setattr(
+        notify,
+        "_transport",
+        httpx.MockTransport(
+            lambda r: httpx.Response(400, json={"error": {"message": "Re-engagement message"}})
+        ),
+    )
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.MEDIUM)
+    assert notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)["whatsapp"] == "queued"
+    assert "Re-engagement" in caplog.text

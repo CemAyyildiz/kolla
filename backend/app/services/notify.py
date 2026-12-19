@@ -1,4 +1,6 @@
-"""Reach staff on their phones over WhatsApp (Twilio). The web panels work without it.
+"""Reach staff on their phones over WhatsApp. The web panels work without it.
+
+Two senders are supported: Meta's WhatsApp Cloud API (preferred) and Twilio.
 
 Messages carry no image and no name of any student: location, incident type and a link.
 """
@@ -34,15 +36,38 @@ def normalize_phone(raw: str | None) -> str | None:
     return None
 
 
-def configured() -> bool:
+def provider() -> str | None:
     s = get_settings()
-    return bool(s.twilio_account_sid and s.twilio_auth_token and s.twilio_whatsapp_from)
+    if s.meta_wa_token and s.meta_wa_phone_id:
+        return "meta"
+    if s.twilio_account_sid and s.twilio_auth_token and s.twilio_whatsapp_from:
+        return "twilio"
+    return None
+
+
+def configured() -> bool:
+    return provider() is not None
 
 
 def _send(to: str, body: str) -> bool:
     s = get_settings()
     try:
         with httpx.Client(timeout=8, transport=_transport) as client:
+            if provider() == "meta":
+                # Free-form text is only delivered inside the 24-hour window that opens when
+                # the recipient messages the business number; outside it Meta wants a template.
+                response = client.post(
+                    f"https://graph.facebook.com/{s.meta_graph_version}/{s.meta_wa_phone_id}/messages",
+                    headers={"Authorization": f"Bearer {s.meta_wa_token}"},
+                    json={
+                        "messaging_product": "whatsapp",
+                        "to": to.lstrip("+"),
+                        "type": "text",
+                        "text": {"body": body, "preview_url": False},
+                    },
+                )
+                response.raise_for_status()
+                return True
             response = client.post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{s.twilio_account_sid}/Messages.json",
                 data={"From": s.twilio_whatsapp_from, "To": f"whatsapp:{to}", "Body": body},
@@ -50,6 +75,14 @@ def _send(to: str, body: str) -> bool:
             )
             response.raise_for_status()
         return True
+    except httpx.HTTPStatusError as exc:
+        # The provider's own error text says what to fix (expired token, closed window...).
+        log.warning(
+            "whatsapp delivery failed: HTTP %s %s",
+            exc.response.status_code,
+            exc.response.text[:300],
+        )
+        return False
     except httpx.HTTPError as exc:
         log.warning("whatsapp delivery failed: %s", type(exc).__name__)
         return False
