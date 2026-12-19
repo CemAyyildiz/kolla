@@ -6,6 +6,7 @@ import { CAMERA_ROLES, MANAGEMENT_ROLES, canAccess, homeFor } from "./lib/roles"
 import type { Role } from "./types";
 import { Layout } from "./components/Layout";
 import { Spinner } from "./components/ui";
+const LandingPage = lazy(() => import("./pages/LandingPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const SecurityPage = lazy(() => import("./pages/SecurityPage"));
 const ManagementPage = lazy(() => import("./pages/ManagementPage"));
@@ -34,14 +35,22 @@ function Protected({ roles, children }: { roles: Role[]; children: ReactNode }) 
 function Home() {
   const { user, loading } = useAuth();
   if (loading) return <Spinner label="Yükleniyor…" full />;
-  return <Navigate to={homeFor(user?.role)} replace />;
+  return <Navigate to={user ? homeFor(user.role) : "/"} replace />;
+}
+
+/** Giriş yapmamış ziyaretçi tanıtım sayfasını görür; oturumu açık olan kendi ekranına gider. */
+function Start() {
+  const { user, loading } = useAuth();
+  if (loading) return <Spinner label="Yükleniyor…" full />;
+  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  return <LandingPage />;
 }
 
 export default function App() {
   return (
     <Suspense fallback={<Spinner label="Yükleniyor…" full />}>
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Start />} />
       <Route path="/giris" element={<LoginPage />} />
       <Route path="/112" element={<Sim112Page />} />
       <Route path="/gorev/:token" element={<TaskPage />} />

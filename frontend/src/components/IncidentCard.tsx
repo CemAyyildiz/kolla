@@ -67,6 +67,7 @@ export function IncidentCard({ incident: inc, onChange, onReload, showEvidence =
 
   return (
     <motion.article
+      id={`olay-${inc.id}`}
       layout
       initial={{ opacity: 0, y: -8, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}

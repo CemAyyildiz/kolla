@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { HazardTape, Wordmark } from "../components/Brand";
-import { Schematic } from "../components/Schematic";
+import { DEMO_MARKS, SchoolMap } from "../components/SchoolMap";
 import { Button, ErrorBox } from "../components/ui";
 import { homeFor } from "../lib/roles";
 
@@ -50,7 +50,9 @@ export default function LoginPage() {
   return (
     <div className="login">
       <section className="login-brand" aria-label="Kolla hakkında">
-        <Wordmark size="lg" live />
+        <Link to="/" className="login-home" aria-label="Kolla ana sayfa">
+          <Wordmark size="lg" live />
+        </Link>
         <motion.div
           className="login-hero"
           initial={{ opacity: 0, y: 16 }}
@@ -60,7 +62,7 @@ export default function LoginPage() {
           <p className="eyebrow eyebrow-vest">Okul güvenliği · erken uyarı</p>
           <h1>Her koridoru kollar. <span>Doğru kişiye saniyesinde iletir.</span></h1>
         </motion.div>
-        <Schematic />
+        <SchoolMap marks={DEMO_MARKS} />
         <ol className="login-flow">
           {FLOW.map(([k, v], i) => (
             <li key={k}>
@@ -80,6 +82,7 @@ export default function LoginPage() {
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5, delay: 0.1, ease: [0.2, 0.7, 0.2, 1] }}
         >
+          <Link to="/" className="back-link"><ArrowLeft size={14} weight="bold" aria-hidden="true" />Ana sayfa</Link>
           <p className="eyebrow">Personel girişi</p>
           <h2 className="login-title">Nöbete başla</h2>
           <form onSubmit={submit} noValidate>

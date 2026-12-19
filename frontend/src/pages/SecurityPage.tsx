@@ -1,6 +1,7 @@
 import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
 import { CriticalOverlay } from "../components/CriticalOverlay";
 import { IncidentCard, IncidentList, isActive } from "../components/IncidentCard";
+import { LiveMapCard } from "../components/LiveMapCard";
 import { Card, Empty, ErrorBox, PageHead, Spinner, Stat } from "../components/ui";
 import { useIncidents } from "../hooks";
 
@@ -30,6 +31,7 @@ export default function SecurityPage() {
         <Spinner />
       ) : (
         <div className="grid grid-main">
+          <LiveMapCard incidents={incidents} />
           <Card title="Kritik olaylar" count={critical.length} tone={critical.length ? "alert" : undefined}>
             {critical.length === 0 ? (
               <Empty

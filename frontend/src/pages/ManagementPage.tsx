@@ -4,6 +4,7 @@ import { ChartBar, CheckCircle, FlowArrow, ListBullets, UsersThree } from "@phos
 import { CriticalOverlay } from "../components/CriticalOverlay";
 import { IncidentCard, IncidentList, isActive } from "../components/IncidentCard";
 import { DutyShiftsPanel, HeatmapPanel, StaffPanel, WeeklyReportPanel } from "../components/ManagementPanels";
+import { LiveMapCard } from "../components/LiveMapCard";
 import { TracePanel } from "../components/TracePanel";
 import { Card, Empty, ErrorBox, PageHead, Spinner, Stat } from "../components/ui";
 import { useIncidents } from "../hooks";
@@ -49,6 +50,7 @@ export default function ManagementPage() {
 
         <Tabs.Content value="olaylar" className="tab-panel">
           <div className="grid grid-main">
+            <LiveMapCard incidents={incidents} />
             <Card title="Açık olaylar" count={active.length} tone={critical ? "alert" : undefined}>
               {loading && !incidents.length ? (
                 <Spinner />
