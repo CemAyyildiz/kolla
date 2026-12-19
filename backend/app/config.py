@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Meta WhatsApp Cloud API; takes precedence over Twilio when both are set.
     meta_wa_token: str = ""
     meta_wa_phone_id: str = ""
-    meta_graph_version: str = "v21.0"
+    meta_graph_version: str = "v25.0"
 
     evidence_dir: str = "data/evidence"
     retention_days: int = 30

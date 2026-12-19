@@ -128,7 +128,7 @@ def test_meta_cloud_api_is_preferred_and_gets_plain_text(db, camera, user, twili
     assert notify.provider() == "meta"
     notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)
     url, auth, body = sent[0]
-    assert url == "https://graph.facebook.com/v21.0/12345/messages" and auth == "Bearer meta-token"
+    assert url == "https://graph.facebook.com/v25.0/12345/messages" and auth == "Bearer meta-token"
     assert b'"to":"905550000005"' in body.replace(b" ", b"") and b'"type":"text"' in body.replace(
         b" ", b""
     )
