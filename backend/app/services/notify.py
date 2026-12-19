@@ -7,6 +7,7 @@ Messages carry no image and no name of any student: location, incident type and 
 
 import logging
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -24,6 +25,11 @@ _transport: httpx.BaseTransport | None = None  # tests swap this for a mock
 # CallMeBot answers 503 "Too many requests" to bursts on one key; wait and try again.
 _RETRY_DELAYS_S: tuple[float, ...] = (3, 8)
 _RATE_LIMITED = (429, 503)
+# Phones already messaged about each incident; escalations do not message them again.
+# In memory, like the rest of the live state: a restart only costs one repeated message.
+_notified: dict[int, set[str]] = {}
+_notified_lock = threading.Lock()
+_NOTIFIED_KEEP = 500
 
 
 def normalize_phone(raw: str | None) -> str | None:
@@ -124,8 +130,34 @@ def send_whatsapp(user: User, body: str, wait: bool = False) -> str:
     return send_to_all([user], body, wait)[user.full_name]
 
 
-def send_to_all(users: list[User], body: str, wait: bool = False) -> dict[str, str]:
-    """Queue one message per phone: staff who share a number get it once, not in a burst."""
+def forget_all() -> None:
+    with _notified_lock:
+        _notified.clear()
+
+
+def _claim_phone(incident_id: int, phone: str) -> bool:
+    """Record that this phone hears about the incident; False if it already has."""
+    with _notified_lock:
+        phones = _notified.setdefault(incident_id, set())
+        if phone in phones:
+            return False
+        phones.add(phone)
+        while len(_notified) > _NOTIFIED_KEEP:
+            del _notified[next(iter(_notified))]
+        return True
+
+
+def send_to_all(
+    users: list[User],
+    body: str,
+    wait: bool = False,
+    incident_id: int | None = None,
+    skip_known: bool = False,
+) -> dict[str, str]:
+    """Queue one message per phone: staff who share a number get it once, not in a burst.
+
+    With skip_known, phones that already got a message about incident_id are left out.
+    """
     results: dict[str, str] = {}
     futures = []
     queued_to: set[str] = set()
@@ -138,6 +170,10 @@ def send_to_all(users: list[User], body: str, wait: bool = False) -> dict[str, s
             results[user.full_name] = "no_phone"
             continue
         if to not in queued_to:
+            fresh = incident_id is None or _claim_phone(incident_id, to)
+            if skip_known and not fresh:
+                results[user.full_name] = "already_notified"
+                continue
             queued_to.add(to)
             futures.append(_pool.submit(_send, to, body))
         results[user.full_name] = "queued"
@@ -158,7 +194,10 @@ def notify_duty_teacher(inc: Incident, teacher: User, wait: bool = False) -> dic
         f"Durum: {inc.threat_type}\n{inc.summary}\n\n"
         f"Olay yerine gidin; bir şeye basmanız gerekmez. Ayrıntı:\n{url}"
     )
-    return {"task_url": url, "whatsapp": send_whatsapp(teacher, body, wait)}
+    return {
+        "task_url": url,
+        "whatsapp": send_to_all([teacher], body, wait, inc.id)[teacher.full_name],
+    }
 
 
 def notify_critical(db: Session, inc: Incident, wait: bool = False) -> dict:
@@ -168,7 +207,7 @@ def notify_critical(db: Session, inc: Incident, wait: bool = False) -> dict:
         f"Durum: {inc.threat_type}\n{inc.summary}\n\nPanel: {_panel_url()}"
     )
     users = [user for role in RESPONDERS for user in routing.on_site(db, role)]
-    return {"whatsapp": send_to_all(users, body, wait)}
+    return {"whatsapp": send_to_all(users, body, wait, inc.id)}
 
 
 def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
@@ -185,4 +224,5 @@ def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
         f"⏱ Nöbetçi: {headline}\nYer: {inc.location.name}\n"
         f"Durum: {inc.threat_type}\n\nPanel: {_panel_url()}"
     )
-    return {"whatsapp": send_to_all(routing.on_site(db, role), body, wait)}
+    users = routing.on_site(db, role)
+    return {"whatsapp": send_to_all(users, body, wait, inc.id, skip_known=True)}

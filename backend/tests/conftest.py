@@ -31,6 +31,7 @@ from app.llm.client import LLMError  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Camera, User  # noqa: E402
 from app.seed import seed  # noqa: E402
+from app.services import notify  # noqa: E402
 
 T0 = datetime(2026, 12, 21, 8, 0, 0)  # Monday 11:00 in Istanbul
 
@@ -87,6 +88,7 @@ def fresh_state():
     bus.history.clear()
     bus.keep_history = True
     auth_api._failures.clear()
+    notify.forget_all()
     runtime.reset_pipeline()
     yield
     clock.set_now(None)

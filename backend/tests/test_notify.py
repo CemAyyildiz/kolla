@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from app.config import get_settings
-from app.models import Severity
+from app.models import Level, Severity
 from app.services import incidents, notify
 
 from .conftest import jpeg
@@ -204,3 +204,25 @@ def test_callmebot_rate_limit_is_retried(db, camera, user, callmebot):
     sent = callmebot(lambda r: next(replies))
     assert notify._send("+905550000001", "x") is True
     assert len(sent) == 2
+
+
+def test_escalation_skips_phones_that_already_got_this_incident(db, camera, user, twilio):
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.CRITICAL)
+    notify.notify_critical(db, inc, wait=True)
+    before = len(twilio)
+    inc.escalation_level = Level.VICE_PRINCIPAL
+    result = notify.notify_escalation(db, inc, wait=True)["whatsapp"]
+    assert len(twilio) == before
+    assert set(result.values()) == {"already_notified"}
+
+
+def test_escalation_still_reaches_new_phones(db, camera, user, twilio):
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.MEDIUM)
+    notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)
+    inc.escalation_level = Level.VICE_PRINCIPAL
+    result = notify.notify_escalation(db, inc, wait=True)["whatsapp"]
+    assert set(result.values()) == {"queued"}
+    assert {form["To"] for _, form in twilio[1:]} == {
+        "whatsapp:+905550000002",
+        "whatsapp:+905550000003",
+    }
