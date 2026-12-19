@@ -252,3 +252,37 @@ def test_screen_replay_note_is_only_sent_in_demo_mode(db, camera, monkeypatch):
     on = script()
     agent.run(db, on, clip(camera("Koridor")))
     assert prompts(on).count("Demo mode") >= 2
+
+
+def test_second_clip_of_the_same_fight_joins_the_open_incident(db, camera):
+    def fight():
+        return ScriptedLLM(
+            call("describe_clip"),
+            say(FIGHT),
+            call("notify_duty_teacher", threat_type="İtişme", summary="İtişme sürüyor"),
+            call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+        )
+
+    first = agent.run(db, fight(), clip(camera("Koridor")))
+    second = agent.run(db, fight(), clip(camera("Koridor")))
+    elsewhere = agent.run(db, fight(), clip(camera("Bahçe")))
+    assert second.id == first.id and elsewhere.id != first.id
+    assert db.scalars(select(Incident)).all().__len__() == 2
+    db.refresh(first)
+    assert "still_ongoing" in [e.kind for e in first.events]
+
+
+def test_new_incident_is_opened_once_the_old_one_is_resolved(db, camera, user):
+    from app.services import incidents
+
+    def fight():
+        return ScriptedLLM(
+            call("describe_clip"),
+            say(FIGHT),
+            call("notify_duty_teacher", threat_type="İtişme", summary="x"),
+            call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+        )
+
+    first = agent.run(db, fight(), clip(camera("Koridor")))
+    incidents.resolve(db, first, user("mudury"))
+    assert agent.run(db, fight(), clip(camera("Koridor"))).id != first.id

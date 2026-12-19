@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     trigger_cooldown_s: float = 20.0
     enable_yolo: bool = False
     pattern_threshold: int = 3
+    # A new clip from a place with a live incident of the same level joins that incident.
+    merge_window_s: int = 180
     # Demo only: a video played on a phone held up to the camera stands in for the scene.
     screen_replay_demo: bool = False
 

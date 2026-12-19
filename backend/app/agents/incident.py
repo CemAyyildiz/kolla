@@ -75,6 +75,7 @@ class RunState:
     described: dict | None = None
     incident: Incident | None = None
     package_sent: bool = False
+    merged: bool = False
     done: bool = False
 
 
@@ -89,6 +90,17 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
             prompt += SCREEN_REPLAY_NOTE
         content = [{"type": "text", "text": prompt}, *[image_part(f) for f in frames]]
         return parse_json(llm.chat([{"role": "user", "content": content}]).get("content"))
+
+    def merge(existing: Incident, args: dict) -> dict:
+        """Same place, same level, still being handled: add to it instead of alerting again."""
+        state.incident = incidents.note_still_ongoing(db, existing, str(args.get("summary", "")))
+        state.merged = True
+        trace.attach(existing.id)
+        return {
+            "incident_id": existing.id,
+            "merged_into_ongoing_incident": True,
+            "note": "People were already alerted for this incident; no second alert was sent.",
+        }
 
     def describe_clip(_: dict) -> dict:
         result = vision(DESCRIBE_PROMPT, state.clip.frames)
@@ -147,6 +159,9 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
                 "signals": sorted(state.signals),
                 "hint": "Call verify_multi_frame. If it does not confirm, this is not critical.",
             }
+        existing = incidents.ongoing(db, camera.location_id, Severity.CRITICAL)
+        if existing is not None:
+            return merge(existing, args)
         state.incident = incidents.create_incident(
             db,
             camera=camera,
@@ -170,6 +185,9 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
         inc = state.incident
         if inc is None or inc.severity != Severity.CRITICAL:
             return {"error": "call alert_security_and_management first"}
+        if state.merged:
+            state.package_sent = True
+            return {"note": "package was already sent for this ongoing incident"}
         if state.package_sent:
             return {"error": "package already sent"}
         pkg = emergency.build_package(db, inc)
@@ -191,6 +209,9 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
     def notify_duty_teacher(args: dict) -> dict:
         if state.incident is not None:
             return {"error": "an incident was already created for this clip"}
+        existing = incidents.ongoing(db, camera.location_id, Severity.MEDIUM)
+        if existing is not None:
+            return merge(existing, args)
         state.incident = incidents.create_incident(
             db,
             camera=camera,
@@ -237,9 +258,10 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
                     else "notify_duty_teacher"
                 )
                 return {"error": f"route first with {tool}, then call log_incident again"}
-            state.incident.rationale = rationale
-            db.commit()
-            incidents.publish(state.incident)
+            if not state.merged:
+                state.incident.rationale = rationale
+                db.commit()
+                incidents.publish(state.incident)
         else:
             if state.incident is not None:
                 return {"error": "this clip was already routed; log the same severity"}

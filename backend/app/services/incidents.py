@@ -104,6 +104,29 @@ def create_incident(
     return inc
 
 
+def ongoing(db: Session, location_id: int, severity: Severity) -> Incident | None:
+    """A recent incident of this level at this place that people are still dealing with."""
+    since = clock.now() - timedelta(seconds=get_settings().merge_window_s)
+    return db.scalar(
+        select(Incident)
+        .where(
+            Incident.location_id == location_id,
+            Incident.severity == severity,
+            Incident.status.in_([Status.OPEN, Status.CLAIMED]),
+            Incident.created_at >= since,
+        )
+        .order_by(Incident.id.desc())
+    )
+
+
+def note_still_ongoing(db: Session, inc: Incident, summary: str) -> Incident:
+    add_event(db, inc, "still_ongoing", "olay agent'ı", summary)
+    db.commit()
+    db.refresh(inc)
+    publish(inc)
+    return inc
+
+
 def claim(db: Session, inc: Incident, user: User) -> Incident:
     if inc.status != Status.OPEN:
         raise Conflict("Olay zaten üstlenilmiş veya kapatılmış")
