@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from sqlalchemy import select
 
 from app.agents import incident as agent
@@ -335,3 +337,59 @@ def test_quiet_clip_during_a_fight_does_not_log_a_separate_no_threat_record(db, 
         call("log_incident", severity="suppressed", rationale="Tehdit yok."),
     )
     assert agent.run(db, elsewhere, clip(camera("Bahçe"))).severity == "suppressed"
+
+
+def test_best_frame_from_vision_is_saved_as_evidence(db, camera):
+    frames = [jpeg(10), jpeg(20), jpeg(30)]
+    the_clip = Clip(camera("Koridor").id, frames, ["hareket"], [], evidence_index=2)
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say({**FIGHT, "best_frame": 2}),
+        call("notify_duty_teacher", threat_type="Kavga", summary="İki kişi itişiyor"),
+        call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+    )
+    inc = agent.run(db, llm, the_clip)
+    assert Path(inc.evidence_path).read_bytes() == frames[1]
+
+
+def test_evidence_falls_back_to_clip_peak_frame_when_best_frame_is_invalid(db, camera):
+    frames = [jpeg(11), jpeg(22), jpeg(33)]
+    the_clip = Clip(camera("Koridor").id, frames, ["hareket"], [], evidence_index=1)
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say({**FIGHT, "best_frame": 99}),
+        call("notify_duty_teacher", threat_type="Kavga", summary="İki kişi itişiyor"),
+        call("log_incident", severity="medium", rationale="Fiziksel temas var."),
+    )
+    inc = agent.run(db, llm, the_clip)
+    assert Path(inc.evidence_path).read_bytes() == frames[1]
+
+
+def test_verify_multi_frame_includes_middle_best_frame(db, camera):
+    frames = [jpeg(1), jpeg(2), jpeg(3), jpeg(4), jpeg(5)]
+    the_clip = Clip(camera("Koridor").id, frames, ["hareket"], [], evidence_index=4)
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say({**KNIFE, "best_frame": 3}),
+        call("verify_multi_frame", question="Bıçak tehdit olarak mı kullanılıyor?"),
+        say({"threat_confirmed": True, "escalating": True, "notes": "Bıçak doğrultulmuş."}),
+        call("alert_security_and_management", threat_type="Kesici alet", summary="Bıçaklı tehdit"),
+        call("dispatch_emergency_package"),
+        call("log_incident", severity="critical", rationale="Bıçak tehdit amaçlı doğrultuldu."),
+    )
+    inc = agent.run(db, llm, the_clip)
+    assert inc.severity == "critical"
+    assert Path(inc.evidence_path).read_bytes() == frames[2]
+    verify_messages = [
+        m
+        for messages, _ in llm.calls
+        for m in messages
+        if isinstance(m.get("content"), list)
+        and any(
+            p.get("type") == "text" and "Bıçak tehdit olarak mı" in p.get("text", "")
+            for p in m["content"]
+        )
+    ]
+    assert len(verify_messages) == 1
+    verify_images = [p for p in verify_messages[0]["content"] if p["type"] == "image_url"]
+    assert len(verify_images) == 3

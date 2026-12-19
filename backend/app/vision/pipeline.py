@@ -1,7 +1,7 @@
 """Per-camera frame buffer, trigger logic and hand-off to the incident agent.
 
-Raw frames live only in this in-memory ring buffer. They are never written to disk and
-never leave the process; everything handed to an agent has already been blurred.
+Frames are face-blurred as soon as they arrive and kept only in this in-memory ring buffer.
+Raw frames are never stored, never written to disk and never leave the process.
 """
 
 import logging
@@ -18,13 +18,16 @@ from .blur import FaceBlurrer
 from .prefilter import MotionMeter, ObjectDetector, Signals
 
 log = logging.getLogger(__name__)
-# At ~4 frames a second the buffer holds about three seconds leading up to the trigger;
-# one frame after it is enough, so the clip shows the event and not its aftermath.
+# At ~4-5 frames a second the buffer holds about 2.5-3 seconds leading up to the trigger.
+# Emit immediately on the trigger frame (no post-trigger wait) so the clip and evidence
+# photo capture the event itself rather than what happens after the UI announces a trigger.
 BUFFER_FRAMES = 12
-POST_TRIGGER_FRAMES = 1
+POST_TRIGGER_FRAMES = 0
 CLIP_FRAMES = 5
 # A camera that has just been switched on adjusts exposure and focus; that is not motion.
 WARMUP_FRAMES = 6
+# A pause longer than this means the stream stopped or restarted; drop stale buffered frames.
+STREAM_GAP_S = 5.0
 MAX_WIDTH = 960
 
 
@@ -38,6 +41,11 @@ class Clip:
     frames: list[bytes]  # blurred JPEGs, oldest first
     signals: list[str]
     detector_objects: list[str]
+    evidence_index: int = -1
+
+    @property
+    def evidence_frame(self) -> bytes:
+        return self.frames[self.evidence_index]
 
 
 @dataclass
@@ -49,13 +57,21 @@ class IngestResult:
 
 
 @dataclass
+class _BufferedFrame:
+    jpeg: bytes
+    motion: float
+    threat_objects: list[str]
+
+
+@dataclass
 class _CameraState:
     meter: MotionMeter = field(default_factory=MotionMeter)
-    frames: deque = field(default_factory=lambda: deque(maxlen=BUFFER_FRAMES))
-    motion: deque = field(default_factory=lambda: deque(maxlen=3))
+    frames: deque[_BufferedFrame] = field(default_factory=lambda: deque(maxlen=BUFFER_FRAMES))
+    motion: deque[bool] = field(default_factory=lambda: deque(maxlen=3))
     collecting: int = 0
     pending_objects: list[str] = field(default_factory=list)
     last_trigger: float = float("-inf")
+    last_at: float | None = None
     seen: int = 0
 
 
@@ -78,6 +94,47 @@ def encode_jpeg(frame: np.ndarray, quality: int = 80) -> bytes:
     return buffer.tobytes()
 
 
+def _burst_start(frames: list[_BufferedFrame], motion_threshold: float) -> int | None:
+    """Index where the most recent active burst in the buffer began."""
+    active = [bool(f.threat_objects) or f.motion >= motion_threshold for f in frames]
+    last_active = next((i for i in range(len(frames) - 1, -1, -1) if active[i]), None)
+    if last_active is None:
+        return None
+    start = last_active
+    idle = 0
+    for i in range(last_active - 1, -1, -1):
+        if active[i]:
+            start = i
+            idle = 0
+        else:
+            idle += 1
+            if idle >= 2:
+                break
+    return start
+
+
+def _select_clip(frames: list[_BufferedFrame], motion_threshold: float) -> tuple[list[bytes], int]:
+    """Pick up to CLIP_FRAMES chronologically around the active burst, plus the peak frame."""
+    n = len(frames)
+    if n <= CLIP_FRAMES:
+        picks = list(range(n))
+    else:
+        burst = _burst_start(frames, motion_threshold)
+        start = min(max(burst - 1, 0), n - CLIP_FRAMES) if burst is not None else n - CLIP_FRAMES
+        picks = [int(i) for i in np.linspace(start, n - 1, CLIP_FRAMES)]
+
+    peak = max(
+        range(picks[0], n),
+        key=lambda i: (bool(frames[i].threat_objects), frames[i].motion, i),
+    )
+    if peak not in picks and len(picks) > 2:
+        replace_at = min(range(1, len(picks) - 1), key=lambda k: abs(picks[k] - peak))
+        picks[replace_at] = peak
+        picks.sort()
+
+    return [frames[i].jpeg for i in picks], picks.index(peak)
+
+
 class Pipeline:
     def __init__(self, on_clip: Callable[[Clip], None], detector: ObjectDetector | None = None):
         settings = get_settings()
@@ -95,12 +152,24 @@ class Pipeline:
 
     def ingest(self, camera_id: int, frame: np.ndarray, timestamp: float) -> IngestResult:
         """Process one frame. `timestamp` is seconds on any monotonic scale."""
+        clip: Clip | None = None
         with self._lock:
             state = self._states.setdefault(camera_id, _CameraState())
+            if state.last_at is not None and timestamp - state.last_at > STREAM_GAP_S:
+                state.meter = MotionMeter()
+                state.frames.clear()
+                state.motion.clear()
+                state.collecting = 0
+                state.pending_objects = []
+            state.last_at = timestamp
+
             objects, persons = self._detector.detect(frame)
             signals = Signals(state.meter.measure(frame), objects, persons)
             blurred, faces = self._blurrer.blur(frame, persons)
-            state.frames.append(frame)
+            blurred_jpeg = encode_jpeg(blurred)
+            state.frames.append(
+                _BufferedFrame(blurred_jpeg, signals.motion, signals.threat_objects)
+            )
             state.seen += 1
             state.motion.append(signals.motion >= self.motion_threshold)
 
@@ -110,38 +179,50 @@ class Pipeline:
                 state.collecting -= 1
                 state.pending_objects += signals.threat_objects
                 if state.collecting == 0:
-                    self._emit(camera_id, state)
+                    clip = self._build_clip(camera_id, state)
             elif timestamp - state.last_trigger >= self.cooldown_s and (
                 signals.threat_objects or (state.seen > WARMUP_FRAMES and sum(state.motion) >= 2)
             ):
                 triggered = True
                 state.last_trigger = timestamp
-                state.collecting = POST_TRIGGER_FRAMES
                 state.pending_objects = list(signals.threat_objects)
-            return IngestResult(encode_jpeg(blurred), faces, triggered, labels)
+                if POST_TRIGGER_FRAMES == 0:
+                    clip = self._build_clip(camera_id, state)
+                else:
+                    state.collecting = POST_TRIGGER_FRAMES
+        if clip is not None:
+            self._dispatch(clip)
+        return IngestResult(blurred_jpeg, faces, triggered, labels)
 
-    def _emit(self, camera_id: int, state: _CameraState) -> None:
+    def _build_clip(self, camera_id: int, state: _CameraState) -> Clip | None:
         frames = list(state.frames)
-        picks = np.linspace(0, len(frames) - 1, min(CLIP_FRAMES, len(frames))).astype(int)
-        blurred = [encode_jpeg(self._blurrer.blur(frames[i])[0]) for i in picks]
+        if not frames:
+            return None
+        blurred, evidence_index = _select_clip(frames, self.motion_threshold)
         objects = sorted(set(state.pending_objects))
         state.pending_objects = []
         signals = ["hareket"] + [f"nesne: {o}" for o in objects]
+        return Clip(camera_id, blurred, signals, objects, evidence_index=evidence_index)
+
+    def _dispatch(self, clip: Clip) -> None:
         try:
-            self._on_clip(Clip(camera_id, blurred, signals, objects))
+            self._on_clip(clip)
         except Exception:
-            log.exception("could not queue clip for camera %s", camera_id)
+            log.exception("could not queue clip for camera %s", clip.camera_id)
 
     def flush(self, camera_id: int) -> None:
         """Emit a pending clip even if the stream ended before enough frames arrived."""
+        clip: Clip | None = None
         with self._lock:
             state = self._states.get(camera_id)
             if state and state.collecting:
                 state.collecting = 0
-                self._emit(camera_id, state)
+                clip = self._build_clip(camera_id, state)
+        if clip is not None:
+            self._dispatch(clip)
 
 
-def sample_video(path: str, max_frames: int = 60, fps: float = 2.0):
+def sample_video(path: str, max_frames: int = 120, fps: float = 4.0):
     """Yield (frame, timestamp_seconds) pairs sampled from a video file."""
     capture = cv2.VideoCapture(path)
     try:

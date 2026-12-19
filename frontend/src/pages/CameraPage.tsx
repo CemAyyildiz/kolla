@@ -5,7 +5,7 @@ import { useAction, useLoad } from "../hooks";
 import { pretty } from "../lib/format";
 import type { FrameResult } from "../types";
 
-const FRAME_INTERVAL_MS = 250;
+const FRAME_INTERVAL_MS = 200;
 const FRAME_WIDTH = 640;
 
 function signalList(signals: unknown): string[] {
@@ -31,7 +31,6 @@ export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const inFlight = useRef(false);
   const upload = useAction();
   const [file, setFile] = useState<File | null>(null);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
@@ -81,45 +80,71 @@ export default function CameraPage() {
 
   useEffect(() => {
     if (!running || cameraId === null) return;
-    const tick = () => {
+    let cancelled = false;
+    let timer: number | undefined;
+    let controller: AbortController | null = null;
+
+    const schedule = (delayMs: number) => {
+      if (cancelled) return;
+      timer = window.setTimeout(captureAndSend, Math.max(0, delayMs));
+    };
+
+    const captureAndSend = () => {
+      if (cancelled) return;
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (!video || !canvas || inFlight.current || video.readyState < 2 || !video.videoWidth) return;
+      if (!video || !canvas || video.readyState < 2 || !video.videoWidth) {
+        schedule(100);
+        return;
+      }
+      const startedAt = performance.now();
       const scale = Math.min(1, FRAME_WIDTH / video.videoWidth);
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) {
+        schedule(FRAME_INTERVAL_MS);
+        return;
+      }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      inFlight.current = true;
       canvas.toBlob(
         (blob) => {
+          if (cancelled) return;
           if (!blob) {
-            inFlight.current = false;
+            schedule(FRAME_INTERVAL_MS);
             return;
           }
+          controller = new AbortController();
           api
-            .sendFrame(cameraId, blob)
+            .sendFrame(cameraId, blob, controller.signal)
             .then((res) => {
+              if (cancelled) return;
               setResult(res);
               setSent((n) => n + 1);
               setSendError(null);
               if (res.triggered) setLastTrigger(Date.now());
             })
             .catch((err) => {
+              if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
               setSendError(errorMessage(err));
               if (err instanceof ApiError && (err.status === 401 || err.status === 403)) stop();
             })
             .finally(() => {
-              inFlight.current = false;
+              controller = null;
+              schedule(FRAME_INTERVAL_MS - (performance.now() - startedAt));
             });
         },
         "image/jpeg",
         0.8,
       );
     };
-    const timer = setInterval(tick, FRAME_INTERVAL_MS);
-    return () => clearInterval(timer);
+
+    schedule(0);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      controller?.abort();
+    };
   }, [running, cameraId, stop]);
 
   const signals = signalList(result?.signals);
