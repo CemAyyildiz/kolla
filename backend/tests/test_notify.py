@@ -169,3 +169,38 @@ def test_callmebot_sends_only_to_phones_that_opted_in(db, camera, user, monkeypa
     assert len(sent) == 1
     assert sent[0]["phone"] == "+905550000005" and sent[0]["apikey"] == "abc123"
     assert "Koridor" in sent[0]["text"]
+
+
+@pytest.fixture
+def callmebot(monkeypatch):
+    sent = []
+    monkeypatch.setattr(get_settings(), "callmebot_keys", "0555 000 00 01:abc123")
+    monkeypatch.setattr(notify, "_RETRY_DELAYS_S", (0, 0))
+
+    def use(handler):
+        def record(request):
+            sent.append(dict(request.url.params))
+            return handler(request)
+
+        monkeypatch.setattr(notify, "_transport", httpx.MockTransport(record))
+        return sent
+
+    return use
+
+
+def test_one_message_per_phone_when_responders_share_a_number(db, camera, user, callmebot):
+    for name in ("guvenlik", "mudury", "mudury2", "mudur"):
+        user(name).phone = "0555 000 00 01"
+    db.commit()
+    sent = callmebot(lambda r: httpx.Response(210, text="Message queued"))
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.CRITICAL)
+    result = notify.notify_critical(db, inc, wait=True)["whatsapp"]
+    assert len(sent) == 1 and "KRİTİK" in sent[0]["text"]
+    assert set(result.values()) == {"queued"}
+
+
+def test_callmebot_rate_limit_is_retried(db, camera, user, callmebot):
+    replies = iter([httpx.Response(503, text="Too many requests"), httpx.Response(210)])
+    sent = callmebot(lambda r: next(replies))
+    assert notify._send("+905550000001", "x") is True
+    assert len(sent) == 2

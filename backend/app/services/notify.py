@@ -7,6 +7,7 @@ Messages carry no image and no name of any student: location, incident type and 
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
@@ -20,6 +21,9 @@ from . import routing
 log = logging.getLogger(__name__)
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="notify")
 _transport: httpx.BaseTransport | None = None  # tests swap this for a mock
+# CallMeBot answers 503 "Too many requests" to bursts on one key; wait and try again.
+_RETRY_DELAYS_S: tuple[float, ...] = (3, 8)
+_RATE_LIMITED = (429, 503)
 
 
 def normalize_phone(raw: str | None) -> str | None:
@@ -68,12 +72,16 @@ def _send(to: str, body: str) -> bool:
             if provider() == "callmebot":
                 key = _callmebot_keys().get(to)
                 if key is None:
-                    log.info("whatsapp skipped: this phone has not opted in to callmebot")
+                    log.warning("whatsapp skipped: this phone has not opted in to callmebot")
                     return False
-                response = client.get(
-                    "https://api.callmebot.com/whatsapp.php",
-                    params={"phone": to, "text": body, "apikey": key},
-                )
+                params = {"phone": to, "text": body, "apikey": key}
+                url = "https://api.callmebot.com/whatsapp.php"
+                response = client.get(url, params=params)
+                for delay in _RETRY_DELAYS_S:
+                    if response.status_code not in _RATE_LIMITED:
+                        break
+                    time.sleep(delay)
+                    response = client.get(url, params=params)
                 response.raise_for_status()
                 return True
             if provider() == "meta":
@@ -113,15 +121,30 @@ def _send(to: str, body: str) -> bool:
 
 def send_whatsapp(user: User, body: str, wait: bool = False) -> str:
     """Queue a message. Returns 'queued', 'not_configured' or 'no_phone'."""
-    if not configured():
-        return "not_configured"
-    to = normalize_phone(user.phone)
-    if to is None:
-        return "no_phone"
-    future = _pool.submit(_send, to, body)
+    return send_to_all([user], body, wait)[user.full_name]
+
+
+def send_to_all(users: list[User], body: str, wait: bool = False) -> dict[str, str]:
+    """Queue one message per phone: staff who share a number get it once, not in a burst."""
+    results: dict[str, str] = {}
+    futures = []
+    queued_to: set[str] = set()
+    for user in users:
+        if not configured():
+            results[user.full_name] = "not_configured"
+            continue
+        to = normalize_phone(user.phone)
+        if to is None:
+            results[user.full_name] = "no_phone"
+            continue
+        if to not in queued_to:
+            queued_to.add(to)
+            futures.append(_pool.submit(_send, to, body))
+        results[user.full_name] = "queued"
     if wait:
-        future.result()
-    return "queued"
+        for future in futures:
+            future.result()
+    return results
 
 
 def _panel_url() -> str:
@@ -144,12 +167,8 @@ def notify_critical(db: Session, inc: Incident, wait: bool = False) -> dict:
         f"🔴 Nöbetçi: KRİTİK OLAY\nYer: {inc.location.name} ({inc.location.detail})\n"
         f"Durum: {inc.threat_type}\n{inc.summary}\n\nPanel: {_panel_url()}"
     )
-    results = {
-        user.full_name: send_whatsapp(user, body, wait)
-        for role in RESPONDERS
-        for user in routing.on_site(db, role)
-    }
-    return {"whatsapp": results}
+    users = [user for role in RESPONDERS for user in routing.on_site(db, role)]
+    return {"whatsapp": send_to_all(users, body, wait)}
 
 
 def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
@@ -166,6 +185,4 @@ def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
         f"⏱ Nöbetçi: {headline}\nYer: {inc.location.name}\n"
         f"Durum: {inc.threat_type}\n\nPanel: {_panel_url()}"
     )
-    return {
-        "whatsapp": {u.full_name: send_whatsapp(u, body, wait) for u in routing.on_site(db, role)}
-    }
+    return {"whatsapp": send_to_all(routing.on_site(db, role), body, wait)}
