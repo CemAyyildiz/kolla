@@ -17,7 +17,7 @@ Her rolün kendi ekranı vardır. Parola hepsinde aynıdır: **`nobetci-demo-202
 | Rehber öğretmen | `rehber` | `/rehberlik` |
 | İlçe millî eğitim yetkilisi | `ilce` | `/ilce` |
 
-Giriş gerektirmeyen iki sayfa daha vardır: `/112` (Simülasyon Modu etiketli 112 konsolu) ve nöbetçi öğretmenin telefonunda açtığı `/gorev/<bağlantı>` sayfası. Görev bağlantısı, orta seviye bir olay oluştuğunda yönetim panelinde görünür.
+`/112` (Simülasyon Modu etiketli 112 konsolu) olay ayrıntısı gösterdiği için giriş ister; güvenlik, müdür yardımcısı veya müdür hesabıyla girdikten sonra üst menüden açılır. Giriş gerektirmeyen tek sayfa, nöbetçi öğretmenin telefonunda açtığı `/gorev/<bağlantı>` sayfasıdır: bağlantı imzalıdır, WhatsApp mesajıyla gelir ve yönetim panelinde de görünür. Öğretmen bağlantıyı açtığında olay "görüldü" olur; ayrı bir düğmeye basması gerekmez. Parola, giriş yaptıktan sonra üst çubuktaki ada tıklanarak değiştirilir.
 
 ## Problem ve Çözüm
 
@@ -56,8 +56,8 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
 
 - **Frontend:** React 18, Vite, TypeScript, IBM Plex yazı tipi (siteyle birlikte sunulur)
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet yüz tespiti), httpx
-- **Veritabanı:** PostgreSQL 16
-- **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy). Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
+- **Veritabanı:** PostgreSQL 16. Şema Alembic göçleriyle sürümlenir ve açılışta uygulanır (`backend/app/migrations/`).
+- **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy + yedekleme). Veritabanı 6 saatte bir sıkıştırılmış olarak yedeklenir, 7 günden eski yedekler silinir (`deploy/backup.sh`). Sunucuda güvenlik duvarı yalnızca 22, 80 ve 443 numaralı kapıları açar; güvenlik güncellemeleri otomatik kurulur. Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
 - **Kullanılan Hazır Template / Starter / MCP (varsa):** Hazır şablon kullanılmadı. Geliştirmede Claude Code kullanıldı. Üçüncü taraf bileşenler: OpenCV Zoo YuNet yüz tespit modeli (`backend/app/vision/models/`, MIT lisansı); isteğe bağlı Ultralytics YOLO-World (AGPL-3.0 lisansı, yalnızca `WITH_YOLO=1` ile kurulur).
 
 ## Kurulum ve Çalıştırma (Lokal)
@@ -79,7 +79,7 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 
 - Yüz tanıma, kimlik tespiti ve öğrenci bazında profil yoktur. Örüntüler kişiye göre değil, yer ve saat dilimine göre tutulur.
 - Ham kare diske yazılmaz ve sunucudan çıkmaz. Modele yalnızca yüzü bulanıklaştırılmış kare gider.
-- Tehdit yoksa kare bellekten atılır; veritabanında yalnızca metin kaydı kalır. Doğrulanan olaylarda tek bir bulanık kanıt karesi saklanır ve saklama süresi dolunca silinir.
+- Tehdit yoksa kare bellekten atılır; veritabanında yalnızca metin kaydı kalır. Doğrulanan olaylarda tek bir bulanık kanıt karesi saklanır; saklama süresi (varsayılan 30 gün) dolan kareler saatte bir çalışan bir iş tarafından silinir.
 - İlçe yetkilisi yalnızca sayıları görür; hiçbir görüntüye erişemez.
 
 ## Bilinen Kısıtlar (varsa)
@@ -93,6 +93,12 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 - **WhatsApp bildirimi demoda üçüncü taraf bir servisle çalışır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderir (mesajda görüntü yok; konum, olay türü ve bağlantı var). Demoda gönderim CallMeBot üzerinden yapılır: yalnızca kendi telefonundan izin mesajı atan numaralara gider, teslimat bir iki dakika gecikebilir ve metin o servisin sunucusundan geçer; gerçek okul kullanımı için uygun değildir. Resmî yollar da kodda hazırdır ve gerçek hesapla denendi ama hesap onayı gerektirdi: Twilio deneme hesabı serbest metni reddetti (`21654 ContentSid Required`), Meta WhatsApp Cloud API yeni işletme hesabını kilitledi (`131031 Business Account locked`). Panel bildirimleri ve nöbetçi öğretmenin görev bağlantısı WhatsApp'tan bağımsız çalışır.
 - **Telefondan video oynatma bir demo ayarıdır.** `SCREEN_REPLAY_DEMO=true` iken kameraya tutulan ekrandaki görüntü sahnenin kendisi sayılır. Gerçek kullanımda kapalı olmalıdır; açıkken ekranda gösterilen herhangi bir görüntü olay üretebilir.
 - **Sınıflandırma bir dil-görüntü modelinin yorumudur.** Yanlış alarm ve kaçan olay mümkündür; sistem bu yüzden her kararı gerekçesiyle kaydeder ve son kararı insana bırakır. Bıçaklı kritik senaryo otomatik testlerle doğrulanmıştır; gerçek modelle sınırlı sayıda sahnede denenmiştir.
+- **Tek sunucu, tek süreç.** Kamera kare tamponu, tetikleme sayaçları, giriş denemesi sınırı ve canlı bildirim kanalı API sürecinin belleğindedir. API yeniden başlarsa o anki klipler kaybolur ve ikinci bir sunucu eklenemez; ölçeklemek için bu durumun Redis gibi ortak bir depoya taşınması gerekir. Her güncelleme siteyi yaklaşık yarım dakika kapatır.
+- **Yedekler aynı sunucudadır.** Diskin kendisi kaybolursa yedekler de gider; başka bir yere kopyalama kurulmamıştır.
+- **Oturum anahtarı tarayıcının yerel deposunda tutulur** ve canlı bağlantıda adres satırında taşınır. Sayfaya sızan bir betik anahtarı okuyabilir; `HttpOnly` çereze geçiş yapılmamıştır. Demo hesapları ortak bir parolayla açılır; kullanıcı ekleme ve iki adımlı doğrulama yoktur.
+- **İzleme sınırlıdır.** Kapsayıcı sağlık denetimi veritabanını da yoklar ve hatalar kayda geçer, ama hata takibi ve uyarı servisi bağlı değildir.
+- **Model maliyeti yalnızca bekleme süresiyle sınırlanır.** Bir kamera 20 saniyede en fazla bir klip gönderir (klip başına 3-5 model isteği); günlük kota sınırı yoktur. Kota biterse olaylar "manuel inceleme" olarak yönetime düşer.
+- **Testler kuralları doğrular, modelin isabetini değil.** 101 backend testi yazılmış senaryolu sahte bir modelle çalışır; gerçek modelin doğruluk ve yanlış alarm oranı ölçülmemiştir. Arayüzün uçtan uca tarayıcı testi yoktur.
 - **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
 - **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
 
