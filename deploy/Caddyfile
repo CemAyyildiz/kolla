@@ -1,0 +1,28 @@
+# SITE_ADDRESS examples:
+#   :80                                                         plain HTTP on any host
+#   http://group2.gdgoncampusyu.com, group2.gdgoncampusyu.com   HTTP and automatic HTTPS
+# Browsers only allow camera access on HTTPS or localhost, so the live webcam page needs HTTPS.
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+	}
+
+	request_body {
+		max_size 70MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

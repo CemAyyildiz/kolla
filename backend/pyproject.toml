@@ -17,6 +17,12 @@ dependencies = [
   "python-multipart>=0.0.9",
 ]
 
+[project.optional-dependencies]
+yolo = [
+    "clip",
+    "ultralytics>=8.3",
+]
+
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.6"]
 
@@ -30,3 +36,6 @@ ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+clip = { git = "https://github.com/ultralytics/CLIP.git", rev = "7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40" }

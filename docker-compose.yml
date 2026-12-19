@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nobetci
+      POSTGRES_USER: nobetci
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nobetci -d nobetci"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      args:
+        WITH_YOLO: ${WITH_YOLO:-0}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://nobetci:${POSTGRES_PASSWORD}@db:5432/nobetci
+      EVIDENCE_DIR: /app/data/evidence
+      EMERGENCY_WEBHOOK_URL: http://127.0.0.1:8000/api/sim112/packages
+      ENABLE_YOLO: ${WITH_YOLO:-0}
+    volumes:
+      - evidence:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  evidence:
+  caddy-data:

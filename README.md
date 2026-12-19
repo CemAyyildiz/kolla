@@ -1,0 +1,94 @@
+# Nöbetçi
+
+- **Takım Numarası:** Group 2
+- **Takım Üyeleri:** _doldurulacak_
+- **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com
+- **Sunum / Slayt Linki (varsa):** _doldurulacak_
+
+## Test / Demo Hesabı
+
+Her rolün kendi ekranı vardır. Parola hepsinde aynıdır: **`nobetci-demo-2026`**
+
+| Rol | Kullanıcı adı | Ekran |
+| --- | --- | --- |
+| Güvenlik görevlisi | `guvenlik` | `/guvenlik`, `/kamera` |
+| Müdür yardımcısı | `mudury` | `/yonetim`, `/kamera` |
+| Müdür | `mudur` | `/yonetim`, `/kamera` |
+| Rehber öğretmen | `rehber` | `/rehberlik` |
+| İlçe millî eğitim yetkilisi | `ilce` | `/ilce` |
+
+Giriş gerektirmeyen iki sayfa daha vardır: `/112` (Simülasyon Modu etiketli 112 konsolu) ve nöbetçi öğretmenin telefonunda açtığı `/gorev/<bağlantı>` sayfası. Görev bağlantısı, orta seviye bir olay oluştuğunda yönetim panelinde görünür.
+
+## Problem ve Çözüm
+
+Okullar her koridoru kameraya kaydediyor ama olay yaşanırken görüntüye bakan kimse yok; kayıtlar zarar oluştuktan sonra izleniyor, zorbalık tek tek anlara bölündüğü için görünmüyor ve geç kalınan müdahalenin izi tutulmuyor. Nöbetçi kamera karelerini izler, olayı ciddiyetine göre sınıflar ve saniyeler içinde doğru kişiye iletir: kritik olayda güvenlik ve yönetime alarm ile 112 için acil durum paketi, yaralanmasız kavgada en yakın nöbetçi öğretmene görev mesajı, olası zorbalıkta rehber öğretmene vaka dosyası. Yanıtsız kalan her adım kayda geçer ve ilçeye giden raporda görünür.
+
+Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin veya öğretmenin yerini almaz, kimseye disiplin işlemi uygulamaz ve her saldırıyı engellediğini iddia etmez.
+
+## Agentic Mimari
+
+![Üç agent tek bir olay kaydını paylaşır](docs/agent-mimarisi.png)
+
+Üç agent aynı olay kaydı üzerinde çalışır. Her agent bir LLM tool-calling döngüsüdür (`backend/app/llm/loop.py`); hangi aracı hangi sırayla çağıracağına model karar verir ve her adım "agent karar izi" olarak veritabanına yazılıp yönetim panelinde canlı gösterilir.
+
+- **Kullanılan LLM Sağlayıcı / Model:** _deploy sırasında doldurulacak_ (OpenAI uyumlu herhangi bir uç nokta; `.env` içinde `LLM_BASE_URL`, `LLM_MODEL`)
+- **Agent Araçları (Tools):**
+  - Olay agent'ı: `describe_clip`, `get_zone_schedule`, `get_location_history`, `verify_multi_frame`, `alert_security_and_management`, `dispatch_emergency_package`, `find_duty_teacher`, `notify_duty_teacher`, `log_incident`
+  - Denetim agent'ı: `get_response_stats`, `get_open_incidents`, `get_violations`, `build_report`
+  - Örüntü agent'ı: `get_observations`, `open_case_file`, `add_to_case_file`, `adjust_threshold`, `get_clusters`, `build_counselor_report`
+- **Çok Adımlı Akış:**
+  1. Kamera karesi sunucuya gelir. Yerel ön filtre (hareket ölçümü, isteğe bağlı YOLO-World nesne tespiti) yalnızca şüpheli anları ayırır; yüzler modele gitmeden önce sunucuda bulanıklaştırılır.
+  2. Olay agent'ı `describe_clip` ile kaydı yorumlatır, ardından bağlamı doğrular: `get_zone_schedule` (o mekânda şu an ne dersi var, hangi nesne olağan), `get_location_history`, gerekirse `verify_multi_frame` ile ikinci bağımsız bakış. Resim atölyesindeki makas bu adımda "tehdit bastırıldı" olur.
+  3. Agent seviyeye göre yönlendirme aracını çağırır ve `log_incident` ile tek cümlelik gerekçesini kaydeder.
+  4. Yükseltme zinciri işler: nöbetçi öğretmen → müdür yardımcısı → müdür → ilçe raporu. Aşılan her süre ihlal kaydı olur.
+  5. Örüntü agent'ı aynı yer ve saat diliminde biriken düşük seviyeli gözlemleri inceler, vaka dosyası açar; rehber öğretmenin "geçerli / asılsız" kararı o konumun eşiğini değiştirir.
+- **Bellek:** Olay kaydı (her olay, gerekçe, süreler), gözlem deposu (yer ve saat dilimine göre), geri bildirim deposu (rehber öğretmen kararlarıyla ayarlanan eşikler).
+- **Kodda zorlanan kurallar (modele bırakılmaz):**
+  - Kritik seviye iki bağımsız sinyal gerektirir; tek sinyalle gelen alarm isteği reddedilir.
+  - Model yanıt vermezse veya karar vermeden durursa olay kaybolmaz; "manuel inceleme" olarak müdür yardımcısına düşer.
+  - Müdahale süreleri deterministik bir zamanlayıcıyla işler; bir güvenlik süresi LLM sağlayıcısının ayakta olmasına bağlı olamaz.
+  - 112 hiçbir zaman otomatik aranmaz.
+
+## Teknoloji Yığını ve Sunucu Yayını
+
+- **Frontend:** React 18, Vite, TypeScript
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet yüz tespiti), httpx
+- **Veritabanı:** PostgreSQL 16
+- **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy). Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
+- **Kullanılan Hazır Template / Starter / MCP (varsa):** Hazır şablon kullanılmadı. Geliştirmede Claude Code kullanıldı. Üçüncü taraf bileşenler: OpenCV Zoo YuNet yüz tespit modeli (`backend/app/vision/models/`, MIT lisansı); isteğe bağlı Ultralytics YOLO-World (AGPL-3.0 lisansı, yalnızca `WITH_YOLO=1` ile kurulur).
+
+## Kurulum ve Çalıştırma (Lokal)
+
+1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`POSTGRES_PASSWORD`, `JWT_SECRET`, `WEBHOOK_SECRET`, `SEED_PASSWORD`, `LLM_*`).
+2. Docker ile tamamını başlatın:
+   - `docker compose up -d --build`
+   - Uygulama `http://localhost` adresinde açılır.
+3. Docker olmadan geliştirme:
+   - Backend: `cd backend && uv sync && SEED_PASSWORD=nobetci-demo-2026 uv run uvicorn app.main:app --port 8000` (ayar verilmezse SQLite kullanır)
+   - Frontend: `cd frontend && npm install && npm run dev` → `http://localhost:5173`
+4. Kontroller:
+   - `cd backend && uv run ruff check . && uv run pytest`
+   - `cd frontend && npm run lint && npm test && npm run build`
+
+Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://group2.gdgoncampusyu.com, group2.gdgoncampusyu.com` yazın; Caddy sertifikayı kendisi alır.
+
+## Gizlilik
+
+- Yüz tanıma, kimlik tespiti ve öğrenci bazında profil yoktur. Örüntüler kişiye göre değil, yer ve saat dilimine göre tutulur.
+- Ham kare diske yazılmaz ve sunucudan çıkmaz. Modele yalnızca yüzü bulanıklaştırılmış kare gider.
+- Tehdit yoksa kare bellekten atılır; veritabanında yalnızca metin kaydı kalır. Doğrulanan olaylarda tek bir bulanık kanıt karesi saklanır ve saklama süresi dolunca silinir.
+- İlçe yetkilisi yalnızca sayıları görür; hiçbir görüntüye erişemez.
+
+## Bilinen Kısıtlar (varsa)
+
+- **112 gönderimi simülasyondur.** 112'nin otomatik ihbar için açık bir arayüzü yoktur ve asılsız ihbar suçtur. Acil durum paketi yalnızca `/112` adresindeki "Simülasyon Modu" konsoluna düşer; "112'yi ara" tuşu çağrıyı gerçekten başlatmaz, kimin ne zaman bastığını kaydeder.
+- **Görüntüler canlandırmadır.** Demoda yalnızca takım üyelerinin oynadığı sahneler ve kurgu videolar (film, dizi, stok) kullanılır; gerçek okul veya öğrenci görüntüsü kullanılmaz.
+- **Canlı kamera HTTPS ister.** Tarayıcılar kameraya yalnızca HTTPS veya localhost üzerinde izin verir. HTTP adresinde `/kamera` sayfası video yükleme ile çalışır.
+- **Yüz bulanıklaştırma kimliği tamamen gizlemez.** Kıyafet ve beden görünür kalır; çok küçük veya arkası dönük yüzler kaçabilir.
+- **Nesne tespiti isteğe bağlıdır.** `WITH_YOLO=0` iken ön filtre yalnızca hareket ölçer; kritik karar için gereken iki sinyal bu durumda görüntü modelinin iki bağımsız değerlendirmesinden gelir.
+- **Kritik olayda telefonla arama yoktur.** 30 saniyede üstlenilmeyen kritik alarm ekranlarda tekrarlanır ve zincirde yükselir; yönetimi telefonla arayan bir servis bağlı değildir.
+- **Nöbetçi öğretmene bildirim** görev bağlantısı üzerinden yapılır; Telegram gönderimi yalnızca `TELEGRAM_BOT_TOKEN` tanımlıysa çalışır.
+- **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
+- **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
+
+Ürün gereksinimleri: [`docs/PRD.md`](docs/PRD.md)

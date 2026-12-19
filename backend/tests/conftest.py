@@ -4,7 +4,7 @@ import tempfile
 from datetime import datetime
 
 os.environ.update(
-    DATABASE_URL="sqlite:///:memory:",
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:"),
     SEED_PASSWORD="test-password",
     EVIDENCE_DIR=tempfile.mkdtemp(prefix="nobetci-evidence-"),
     LLM_BASE_URL="",
