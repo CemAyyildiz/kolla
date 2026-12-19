@@ -62,16 +62,54 @@ def test_suppressed_and_low_store_no_frame_and_start_no_clock(db, camera):
         assert inc.deadline_at is None
 
 
+def fight_goes_on(db, inc, seconds):
+    """Advance the clock while the camera keeps seeing the fight."""
+    while seconds > 0:
+        step = min(seconds, 30)
+        incidents.note_still_ongoing(db, inc, "kavga sürüyor")
+        advance(db, step)
+        seconds -= step
+    db.refresh(inc)
+
+
+def test_medium_incident_settles_by_itself_once_the_fight_is_no_longer_seen(db, camera):
+    inc = make(db, camera, Severity.MEDIUM)
+    advance(db, 74)
+    db.refresh(inc)
+    assert inc.status == Status.OPEN
+    advance(db, 1)
+    db.refresh(inc)
+    assert inc.status == Status.RESOLVED and inc.deadline_at is None
+    assert inc.events[-1].kind == "settled" and inc.events[-1].actor == "kamera"
+    advance(db, 600)
+    assert db.scalars(select(Violation)).all() == [], "nobody is blamed for a fight that ended"
+
+
+def test_seen_incident_also_settles_without_a_resolve_tap(db, camera, user):
+    inc = make(db, camera, Severity.MEDIUM)
+    incidents.claim(db, inc, user("ogretmen1"))
+    advance(db, 75)
+    db.refresh(inc)
+    assert inc.status == Status.RESOLVED and inc.claimed_by.full_name == "Murat Kaya"
+
+
+def test_critical_incident_never_settles_by_itself(db, camera, user):
+    inc = make(db, camera, Severity.CRITICAL)
+    incidents.claim(db, inc, user("guvenlik"))
+    advance(db, 3600)
+    db.refresh(inc)
+    assert inc.status == Status.CLAIMED
+
+
 def test_medium_chain_runs_to_district_and_records_each_missed_step(db, camera):
     inc = make(db, camera, Severity.MEDIUM)
-    advance(db, 179)
+    fight_goes_on(db, inc, 179)
     assert inc.escalation_level == "duty_teacher"
-    advance(db, 1)
+    fight_goes_on(db, inc, 1)
     assert inc.escalation_level == "vice_principal"
-    advance(db, 120)
+    fight_goes_on(db, inc, 120)
     assert inc.escalation_level == "principal"
-    advance(db, 120)
-    db.refresh(inc)
+    fight_goes_on(db, inc, 120)
     assert inc.status == Status.UNANSWERED
     assert inc.escalation_level == "district"
     rows = db.scalars(select(Violation).order_by(Violation.id)).all()
@@ -86,9 +124,7 @@ def test_chain_skips_principal_who_is_off_site(db, camera, user):
     user("mudur").on_site = False
     db.commit()
     inc = make(db, camera, Severity.MEDIUM)
-    advance(db, 180)
-    advance(db, 120)
-    db.refresh(inc)
+    fight_goes_on(db, inc, 300)
     assert inc.status == Status.UNANSWERED
 
 
@@ -170,7 +206,7 @@ def test_only_management_can_close(client, login, db, camera):
 
 def test_district_report_has_numbers_but_no_image_fields(client, login, db, camera):
     inc = make(db, camera, Severity.MEDIUM)
-    advance(db, 180)
+    fight_goes_on(db, inc, 180)
     body = client.get("/api/district/report", headers=login("ilce")).text
     assert '"violations"' in body and "Murat Kaya" in body
     assert "evidence" not in body and ".jpg" not in body

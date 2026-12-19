@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     pattern_threshold: int = 3
     # A new clip from a place with a live incident of the same level joins that incident.
     merge_window_s: int = 180
+    # A fight nobody has seen on camera for this long is considered over: the incident
+    # settles by itself and nobody has to tap anything to say they dealt with it.
+    quiet_settle_s: int = 75
     # Demo only: a video played on a phone held up to the camera stands in for the scene.
     screen_replay_demo: bool = False
 

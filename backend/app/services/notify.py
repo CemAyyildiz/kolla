@@ -13,7 +13,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import RESPONDERS, Incident, User
+from ..models import RESPONDERS, Incident, Severity, User
 from ..serializers import task_url
 from . import routing
 
@@ -133,7 +133,7 @@ def notify_duty_teacher(inc: Incident, teacher: User, wait: bool = False) -> dic
     body = (
         f"🟠 Nöbetçi: orta seviye olay\nYer: {inc.location.name} ({inc.location.detail})\n"
         f"Durum: {inc.threat_type}\n{inc.summary}\n\n"
-        f"Bağlantıyı açmanız yeterli, gördüğünüz yönetime bildirilir:\n{url}"
+        f"Olay yerine gidin; bir şeye basmanız gerekmez. Ayrıntı:\n{url}"
     )
     return {"task_url": url, "whatsapp": send_whatsapp(teacher, body, wait)}
 
@@ -157,8 +157,13 @@ def notify_escalation(db: Session, inc: Incident, wait: bool = False) -> dict:
     role = routing.LEVEL_ROLE.get(inc.escalation_level)
     if role is None:
         return {"whatsapp": {}}
+    headline = (
+        "kavga hâlâ sürüyor, olay size yükseltildi"
+        if inc.severity == Severity.MEDIUM
+        else "yanıtsız kritik olay size yükseltildi"
+    )
     body = (
-        f"⏱ Nöbetçi: yanıtsız olay size yükseltildi\nYer: {inc.location.name}\n"
+        f"⏱ Nöbetçi: {headline}\nYer: {inc.location.name}\n"
         f"Durum: {inc.threat_type}\n\nPanel: {_panel_url()}"
     )
     return {

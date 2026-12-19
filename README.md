@@ -40,7 +40,7 @@ Nöbetçi bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin
   1. Kamera saniyede yaklaşık 4 kare gönderir. Yerel ön filtre (hareket ölçümü, isteğe bağlı YOLO-World nesne tespiti) yalnızca şüpheli anları ayırır ve tetiklemeden önceki yaklaşık 3 saniyeyi kapsayan 5 karelik bir klip çıkarır; yüzler modele gitmeden önce sunucuda bulanıklaştırılır. Kamera sayfasındaki "agent inceliyor" yazısı olay demek değildir; klibin agent'a gittiğini gösterir.
   2. Olay agent'ı `describe_clip` ile kaydı yorumlatır, ardından bağlamı doğrular: `get_zone_schedule` (o mekânda şu an ne dersi var, hangi nesne olağan), `get_location_history`, gerekirse `verify_multi_frame` ile ikinci bağımsız bakış. Resim atölyesindeki makas bu adımda "tehdit bastırıldı" olur.
   3. Agent seviyeye göre yönlendirme aracını çağırır ve `log_incident` ile tek cümlelik gerekçesini kaydeder.
-  4. Yükseltme zinciri işler: nöbetçi öğretmen → müdür yardımcısı → müdür → ilçe raporu. Aşılan her süre ihlal kaydı olur.
+  4. Orta seviye olayda kimsenin "ilgileniyorum" demesi beklenmez: nöbetçi öğretmen mesajı alır ve gider, sonucu sistem sahnenin kendisinden okur. Kavga 75 saniye boyunca kamerada görülmezse olay kendiliğinden kapanır ve kimseye ihlal yazılmaz. Kavga sürerken süre dolarsa zincir işler: nöbetçi öğretmen → müdür yardımcısı → müdür → ilçe raporu; aşılan her süre ihlal kaydı olur. Kritik olayda ise güvenliğin olayı üstlenmesi beklenir ve olay kendiliğinden kapanmaz.
   5. Örüntü agent'ı aynı yer ve saat diliminde biriken düşük seviyeli gözlemleri inceler, vaka dosyası açar; rehber öğretmenin "geçerli / asılsız" kararı o konumun eşiğini değiştirir.
 - **Bellek:** Olay kaydı (her olay, gerekçe, süreler), gözlem deposu (yer ve saat dilimine göre), geri bildirim deposu (rehber öğretmen kararlarıyla ayarlanan eşikler).
 - **Kodda zorlanan kurallar (modele bırakılmaz):**
@@ -99,6 +99,7 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 - **İzleme sınırlıdır.** Kapsayıcı sağlık denetimi veritabanını da yoklar ve hatalar kayda geçer, ama hata takibi ve uyarı servisi bağlı değildir.
 - **Model maliyeti yalnızca bekleme süresiyle sınırlanır.** Bir kamera 20 saniyede en fazla bir klip gönderir (klip başına 3-5 model isteği); günlük kota sınırı yoktur. Kota biterse olaylar "manuel inceleme" olarak yönetime düşer.
 - **Testler kuralları doğrular, modelin isabetini değil.** 101 backend testi yazılmış senaryolu sahte bir modelle çalışır; gerçek modelin doğruluk ve yanlış alarm oranı ölçülmemiştir. Arayüzün uçtan uca tarayıcı testi yoktur.
+- **"Kavga bitti" kararı kameranın gördüğüne dayanır.** Kavga kadraj dışına taşınırsa ya da kamera o anı kaçırırsa olay bitmiş sayılabilir; bu yüzden olay kaydı silinmez, yönetim panelinde görünür kalır ve bir yetkili sonradan not ekleyip kapatır.
 - **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
 - **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
 

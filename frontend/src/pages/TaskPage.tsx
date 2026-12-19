@@ -79,11 +79,12 @@ export default function TaskPage() {
         )}
         {inc.claimed_by && (
           <p className="ok" role="status">
-            Gördüğünüz yönetime bildirildi ({formatTime(inc.claimed_at)}). Olay yerine gidin; bitince aşağıdan kapatın.
+            Gördüğünüz yönetime bildirildi ({formatTime(inc.claimed_at)}). Olay yerine gidin; bir şeye basmanız
+            gerekmez. Kavga kamerada görünmez olunca olay kendiliğinden kapanır.
           </p>
         )}
         {inc.status === "resolved" || inc.status === "closed" ? (
-          <p className="ok" role="status">Bu olay çözüldü. Teşekkürler.</p>
+          <p className="ok" role="status">Bu olay kapandı. Teşekkürler.</p>
         ) : null}
         {!data.can_claim && !data.can_resolve && inc.status === "open" && (
           <p className="alert alert-warn">Bu olay başka birine yükseltildi; sizden işlem beklenmiyor.</p>
@@ -95,7 +96,7 @@ export default function TaskPage() {
           variant="primary" size="large" disabled={!data.can_resolve} busy={busy === "resolve"}
           onClick={() => act("resolve", () => api.taskResolve(token))}
         >
-          Çözüldü
+          Olay bitti, şimdi kapat
         </Button>
       </footer>
     </div>

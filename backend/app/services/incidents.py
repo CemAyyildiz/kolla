@@ -3,7 +3,7 @@
 import logging
 import secrets
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select, update
@@ -104,19 +104,54 @@ def create_incident(
     return inc
 
 
+def last_seen(inc: Incident) -> datetime:
+    """When the camera last saw this incident still going on."""
+    seen = [e.at for e in inc.events if e.kind == "still_ongoing"]
+    return max([inc.created_at, *seen])
+
+
 def ongoing(db: Session, location_id: int, severity: Severity) -> Incident | None:
-    """A recent incident of this level at this place that people are still dealing with."""
+    """An incident of this level at this place that was seen recently and is still live."""
     since = clock.now() - timedelta(seconds=get_settings().merge_window_s)
-    return db.scalar(
+    candidates = db.scalars(
         select(Incident)
         .where(
             Incident.location_id == location_id,
             Incident.severity == severity,
             Incident.status.in_([Status.OPEN, Status.CLAIMED]),
-            Incident.created_at >= since,
         )
         .order_by(Incident.id.desc())
     )
+    return next((inc for inc in candidates if last_seen(inc) >= since), None)
+
+
+def settle_quiet(db: Session) -> list[Incident]:
+    """Close medium incidents the camera has stopped seeing.
+
+    The duty teacher is told and goes; whether it worked is read from the scene itself. If
+    the fight is no longer visible the incident settles without anyone reporting back, and
+    only a fight that is still going on when a deadline passes is escalated.
+    """
+    now = clock.now()
+    quiet = timedelta(seconds=get_settings().quiet_settle_s)
+    live = db.scalars(
+        select(Incident).where(
+            Incident.severity == Severity.MEDIUM,
+            Incident.status.in_([Status.OPEN, Status.CLAIMED]),
+        )
+    ).all()
+    settled = [inc for inc in live if now - last_seen(inc) >= quiet]
+    for inc in settled:
+        inc.status = Status.RESOLVED
+        inc.resolved_at = now
+        inc.deadline_at = None
+        add_event(
+            db, inc, "settled", "kamera", "Kavga artık görünmüyor; olay kendiliğinden kapandı"
+        )
+        db.commit()
+        db.refresh(inc)
+        publish(inc)
+    return settled
 
 
 def note_still_ongoing(db: Session, inc: Incident, summary: str) -> Incident:
@@ -206,6 +241,7 @@ def call_emergency(db: Session, inc: Incident, user: User) -> Incident:
 
 def escalate_overdue(db: Session) -> list[Incident]:
     """Move every incident whose deadline has passed to the next link in the chain."""
+    settle_quiet(db)
     now = clock.now()
     overdue = db.scalars(
         select(Incident).where(
@@ -249,7 +285,8 @@ def _escalate(db: Session, inc: Incident) -> None:
         add_event(db, inc, "unanswered", detail="Zincir tükendi; ilçe raporuna ihlal olarak düştü")
     else:
         inc.deadline_at = now + timedelta(seconds=routing.deadline_seconds(nxt, inc.severity))
-        add_event(db, inc, "escalated", detail=f"{level} yanıt vermedi; {nxt} seviyesine yükseldi")
+        reason = "olay hâlâ sürüyor" if inc.severity == Severity.MEDIUM else "yanıt vermedi"
+        add_event(db, inc, "escalated", detail=f"{level}: {reason}; {nxt} seviyesine yükseldi")
         if inc.severity == Severity.CRITICAL:
             add_event(db, inc, "realarm", detail="Alarm tekrarlandı; yönetim telefonla aranmalı")
     db.commit()
