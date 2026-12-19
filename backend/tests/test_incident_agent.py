@@ -256,6 +256,32 @@ def test_screen_replay_note_is_only_sent_in_demo_mode(db, camera, monkeypatch):
     assert prompts(on).count("Demo mode") >= 2
 
 
+def test_demo_mode_forbids_dismissing_a_scene_because_it_is_on_a_screen(db, camera, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "screen_replay_demo", True)
+    llm = ScriptedLLM(
+        call("describe_clip"),
+        say(KNIFE),
+        call("verify_multi_frame", question="Bıçak tehdit olarak mı kullanılıyor?"),
+        say({"threat_confirmed": True, "escalating": True, "notes": "Bıçak doğrultulmuş."}),
+        call("log_incident", severity="suppressed", rationale="Tehdit yok."),
+    )
+    agent.run(db, llm, clip(camera("Koridor")))
+    system = llm.calls[0][0][0]["content"]
+    vision_prompts = [
+        part["text"]
+        for messages, _ in llm.calls[1:]
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for part in m["content"]
+        if part.get("type") == "text"
+    ]
+    assert "never a reason to suppress" in system
+    assert len(vision_prompts) == 2
+    assert all("never a reason" in p and "Do not mention" in p for p in vision_prompts)
+
+
 def test_second_clip_of_the_same_fight_joins_the_open_incident(db, camera):
     def fight():
         return ScriptedLLM(
