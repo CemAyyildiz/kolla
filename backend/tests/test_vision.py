@@ -58,14 +58,15 @@ def test_blur_box_outside_the_frame_is_ignored():
 def test_sustained_motion_triggers_one_clip_then_cools_down():
     clips = []
     pipeline = Pipeline(on_clip=clips.append, detector=FakeDetector())
-    results = [pipeline.ingest(1, scene(i), float(i)) for i in range(8)]
+    results = [pipeline.ingest(1, scene(i), float(i)) for i in range(12)]
+    assert not any(r.triggered for r in results[:6]), "camera is still warming up"
     assert [r.triggered for r in results].count(True) == 1
     assert len(clips) == 1
-    assert 2 <= len(clips[0].frames) <= 4
+    assert 2 <= len(clips[0].frames) <= 5
     assert all(f[:2] == b"\xff\xd8" for f in clips[0].frames)
     assert clips[0].detector_objects == []
-    assert not pipeline.ingest(1, scene(9), 9.0).triggered, "still cooling down"
-    later = [pipeline.ingest(1, scene(30 + i), 30.0 + i).triggered for i in range(4)]
+    assert not pipeline.ingest(1, scene(13), 13.0).triggered, "still cooling down"
+    later = [pipeline.ingest(1, scene(40 + i), 40.0 + i).triggered for i in range(4)]
     assert later.count(True) == 1
 
 
@@ -90,7 +91,7 @@ def test_detected_weapon_triggers_without_motion_and_is_passed_on():
 def test_cameras_do_not_share_state():
     clips = []
     pipeline = Pipeline(on_clip=clips.append, detector=FakeDetector())
-    for i in range(6):
+    for i in range(12):
         pipeline.ingest(1, scene(i), float(i))
         pipeline.ingest(2, np.full((240, 320, 3), 90, np.uint8), float(i))
     assert {c.camera_id for c in clips} == {1}

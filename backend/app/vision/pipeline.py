@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 BUFFER_FRAMES = 12
 POST_TRIGGER_FRAMES = 1
 CLIP_FRAMES = 5
+# A camera that has just been switched on adjusts exposure and focus; that is not motion.
+WARMUP_FRAMES = 6
 MAX_WIDTH = 960
 
 
@@ -54,6 +56,7 @@ class _CameraState:
     collecting: int = 0
     pending_objects: list[str] = field(default_factory=list)
     last_trigger: float = float("-inf")
+    seen: int = 0
 
 
 def decode_jpeg(data: bytes) -> np.ndarray:
@@ -98,6 +101,7 @@ class Pipeline:
             signals = Signals(state.meter.measure(frame), objects, persons)
             blurred, faces = self._blurrer.blur(frame, persons)
             state.frames.append(frame)
+            state.seen += 1
             state.motion.append(signals.motion >= self.motion_threshold)
 
             labels = [f"hareket %{signals.motion * 100:.1f}"] + [f"nesne: {o}" for o in objects]
@@ -108,7 +112,7 @@ class Pipeline:
                 if state.collecting == 0:
                     self._emit(camera_id, state)
             elif timestamp - state.last_trigger >= self.cooldown_s and (
-                signals.threat_objects or sum(state.motion) >= 2
+                signals.threat_objects or (state.seen > WARMUP_FRAMES and sum(state.motion) >= 2)
             ):
                 triggered = True
                 state.last_trigger = timestamp

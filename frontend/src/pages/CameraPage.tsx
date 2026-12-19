@@ -187,7 +187,7 @@ export default function CameraPage() {
               <div className="stat"><span>Bulanıklaştırılan yüz</span><b>{result ? result.faces : "—"}</b></div>
               <div className={`stat ${result?.triggered || recentlyTriggered ? "stat-alert" : ""}`}>
                 <span>Tetik</span>
-                <b>{result?.triggered ? "Tetiklendi" : recentlyTriggered ? "Az önce tetiklendi" : result ? "Sakin" : "—"}</b>
+                <b>{result?.triggered ? "Hareket var, agent inceliyor" : recentlyTriggered ? "Agent inceliyor" : result ? "Sakin" : "—"}</b>
               </div>
             </div>
             {signals.length > 0 ? (
