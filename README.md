@@ -3,7 +3,7 @@
 > Proje geliştirme sırasında **Nöbetçi** adını taşıyordu. Ürün adı, "nöbetçi öğretmen" rolüyle karışmaması için **Kolla** ("kollamak") olarak değiştirildi; marka rehberi: [`docs/brand.md`](docs/brand.md).
 
 - **Takım Numarası:** Group 2
-- **Takım Üyeleri:** _doldurulacak_
+- **Takım Üyeleri:** Cem Ayyıldız, Batuhan Türk, Aydın Alp Boyacı
 - **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com (HTTPS'e yönlenir; canlı kamera HTTPS ister)
 - **Sunum / Slayt Linki (varsa):** _doldurulacak_
 
