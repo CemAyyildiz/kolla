@@ -87,7 +87,7 @@ Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://grou
 - **Yüz bulanıklaştırma kimliği tamamen gizlemez.** Kıyafet ve beden görünür kalır; çok küçük veya arkası dönük yüzler kaçabilir.
 - **Nesne tespiti isteğe bağlıdır.** `WITH_YOLO=0` iken ön filtre yalnızca hareket ölçer; kritik karar için gereken iki sinyal bu durumda görüntü modelinin iki bağımsız değerlendirmesinden gelir.
 - **Kritik olayda telefonla arama yoktur.** 30 saniyede üstlenilmeyen kritik alarm ekranlarda tekrarlanır ve zincirde yükselir; yönetimi telefonla arayan bir servis bağlı değildir.
-- **Nöbetçi öğretmene bildirim** görev bağlantısı üzerinden yapılır; Telegram gönderimi yalnızca `TELEGRAM_BOT_TOKEN` tanımlıysa çalışır.
+- **WhatsApp bildirimi Twilio sandbox ile çalışır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı olarak gider; mesajda görüntü yoktur, konum, olay türü ve bağlantı vardır. Sandbox'ta her alıcının bir kez `join <kod>` mesajı göndermesi gerekir; gerçek kullanım WhatsApp Business API onayı ister. Twilio ayarı yoksa bildirimler yalnızca web panellerinden ve görev bağlantısından gelir.
 - **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
 - **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
 

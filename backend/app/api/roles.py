@@ -16,7 +16,7 @@ from ..llm.client import LLMError
 from ..models import MANAGEMENT, CaseFile, DutyShift, Location, Role, StoredReport, User
 from ..security import require_roles
 from ..serializers import case_file_out, location_out, shift_out, user_out
-from ..services import reports
+from ..services import notify, reports
 
 router = APIRouter()
 counselor = require_roles(Role.COUNSELOR)
@@ -118,6 +118,10 @@ class OnSite(BaseModel):
     on_site: bool
 
 
+class Phone(BaseModel):
+    phone: str = Field(max_length=32)
+
+
 @router.get("/management/weekly-report")
 def weekly_report(db: Session = Depends(get_db), _: User = Depends(manager)) -> dict:
     report = _latest(db, "management")
@@ -161,6 +165,21 @@ def set_on_site(
     if target is None or target.role not in STAFF_ROLES:
         raise HTTPException(404, "Personel bulunamadı")
     target.on_site = body.on_site
+    db.commit()
+    return user_out(target, with_phone=True)
+
+
+@router.put("/management/staff/{user_id}/phone")
+def set_phone(
+    user_id: int, body: Phone, db: Session = Depends(get_db), _: User = Depends(manager)
+) -> dict:
+    target = db.get(User, user_id)
+    if target is None or target.role not in STAFF_ROLES:
+        raise HTTPException(404, "Personel bulunamadı")
+    raw = body.phone.strip()
+    if raw and notify.normalize_phone(raw) is None:
+        raise HTTPException(422, "Geçerli bir cep telefonu girin (05XX XXX XX XX)")
+    target.phone = notify.normalize_phone(raw) if raw else None
     db.commit()
     return user_out(target, with_phone=True)
 

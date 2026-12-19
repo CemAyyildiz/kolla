@@ -40,7 +40,9 @@ class Settings(BaseSettings):
 
     emergency_webhook_url: str = ""
     webhook_secret: str = INSECURE_DEFAULT_SECRET
-    telegram_bot_token: str = ""
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_from: str = ""
 
     evidence_dir: str = "data/evidence"
     retention_days: int = 30

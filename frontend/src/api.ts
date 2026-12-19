@@ -190,6 +190,8 @@ export const api = {
     request<DutyShift[]>("/management/duty-shifts", { method: "PUT", json: { shifts } }),
   staff: () => request<User[]>("/management/staff"),
   locations: () => request<Location[]>("/management/locations"),
+  setPhone: (id: number, phone: string) =>
+    request<User>(`/management/staff/${id}/phone`, { method: "PUT", json: { phone } }),
   setOnSite: (id: number, on_site: boolean) =>
     request<User>(`/management/staff/${id}/on-site`, { method: "PUT", json: { on_site } }),
 

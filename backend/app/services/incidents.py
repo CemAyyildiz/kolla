@@ -26,7 +26,7 @@ from ..models import (
     Violation,
 )
 from ..serializers import incident_out
-from . import routing
+from . import notify, routing
 
 log = logging.getLogger(__name__)
 _emergency_lock = threading.Lock()
@@ -225,6 +225,8 @@ def _escalate(db: Session, inc: Incident) -> None:
     db.commit()
     db.refresh(inc)
     publish(inc)
+    if nxt != Level.DISTRICT:
+        notify.notify_escalation(db, inc)
 
 
 def visible_to(role: str) -> tuple[Role, ...]:

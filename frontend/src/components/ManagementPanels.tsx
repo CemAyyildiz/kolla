@@ -262,6 +262,7 @@ export function StaffPanel() {
     <Card title="Personel ve vekâlet">
       <p className="muted">
         Güvenlik görevlisi veya müdür yerinde değilse kritik alarm ve zincirdeki sırası nöbetçi müdür yardımcısına geçer.
+        WhatsApp bildirimleri buradaki telefon numaralarına gider; numarayı yazıp alandan çıkınca kaydedilir.
       </p>
       {loading && !data && <Spinner />}
       {error && <ErrorBox message={error} onRetry={reload} />}
@@ -276,7 +277,21 @@ export function StaffPanel() {
                 <tr key={u.id}>
                   <td>{u.full_name}</td>
                   <td>{ROLE_LABEL[u.role] ?? u.role}</td>
-                  <td>{u.phone || "—"}</td>
+                  <td>
+                    <input
+                      type="tel"
+                      aria-label={`${u.full_name} telefon numarası`}
+                      defaultValue={u.phone ?? ""}
+                      placeholder="05XX XXX XX XX"
+                      disabled={busy === `p${u.id}`}
+                      onBlur={async (e) => {
+                        const value = e.target.value.trim();
+                        if (value === (u.phone ?? "")) return;
+                        const res = await run(`p${u.id}`, () => api.setPhone(u.id, value));
+                        if (res) setData((prev) => (prev ?? []).map((x) => (x.id === u.id ? { ...x, ...res } : x)));
+                      }}
+                    />
+                  </td>
                   <td>
                     <label className="switch">
                       <input

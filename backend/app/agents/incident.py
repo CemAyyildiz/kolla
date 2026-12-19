@@ -151,9 +151,11 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
             evidence_jpeg=state.clip.frames[-1],
         )
         trace.attach(state.incident.id)
+        phones = notify.notify_critical(db, state.incident)
         return {
             "incident_id": state.incident.id,
             "alerted": ["security", "vice_principal", "principal"],
+            "whatsapp": phones["whatsapp"],
             "first_responder_level": state.incident.escalation_level,
         }
 
@@ -194,13 +196,19 @@ def build_tools(db: Session, llm: LLMClient, state: RunState, trace: Trace) -> l
         trace.attach(state.incident.id)
         inc = state.incident
         if inc.assigned_to is None:
-            return {"incident_id": inc.id, "notified": inc.escalation_level, "teacher": None}
+            phones = notify.notify_escalation(db, inc)
+            return {
+                "incident_id": inc.id,
+                "notified": inc.escalation_level,
+                "teacher": None,
+                "whatsapp": phones["whatsapp"],
+            }
         sent = notify.notify_duty_teacher(inc, inc.assigned_to)
         return {
             "incident_id": inc.id,
             "notified": "duty_teacher",
             "teacher": inc.assigned_to.full_name,
-            "telegram_sent": sent["telegram_sent"],
+            "whatsapp": sent["whatsapp"],
             "claim_deadline_s": settings.duty_claim_s,
         }
 

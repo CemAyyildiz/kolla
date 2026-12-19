@@ -1,0 +1,104 @@
+import httpx
+import pytest
+
+from app.config import get_settings
+from app.models import Severity
+from app.services import incidents, notify
+
+from .conftest import jpeg
+
+
+@pytest.fixture
+def twilio(monkeypatch):
+    sent = []
+
+    def handler(request):
+        sent.append((str(request.url), dict(httpx.QueryParams(request.read().decode()))))
+        return httpx.Response(201, json={"sid": "SM1"})
+
+    s = get_settings()
+    monkeypatch.setattr(s, "twilio_account_sid", "AC123")
+    monkeypatch.setattr(s, "twilio_auth_token", "token")
+    monkeypatch.setattr(s, "twilio_whatsapp_from", "whatsapp:+14155238886")
+    monkeypatch.setattr(notify, "_transport", httpx.MockTransport(handler))
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("0555 000 00 01", "+905550000001"),
+        ("+90 (555) 000-00-01", "+905550000001"),
+        ("905550000001", "+905550000001"),
+        ("5550000001", "+905550000001"),
+        ("00905550000001", "+905550000001"),
+        ("0232 000 00 00", None),
+        ("12345", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_phone_normalisation(raw, expected):
+    assert notify.normalize_phone(raw) == expected
+
+
+def test_nothing_is_sent_when_twilio_is_not_configured(db, camera, user):
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.MEDIUM)
+    assert notify.notify_duty_teacher(inc, user("ogretmen1"))["whatsapp"] == "not_configured"
+
+
+def test_duty_teacher_gets_location_and_task_link_but_no_image(db, camera, user, twilio):
+    inc = incidents.create_incident(
+        db,
+        camera=camera("Koridor"),
+        severity=Severity.MEDIUM,
+        threat_type="İtişme",
+        summary="İki öğrenci itişiyor",
+        evidence_jpeg=jpeg(),
+    )
+    result = notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)
+    assert result["whatsapp"] == "queued"
+    url, form = twilio[0]
+    assert url.endswith("/Accounts/AC123/Messages.json")
+    assert form["To"] == "whatsapp:+905550000005" and form["From"] == "whatsapp:+14155238886"
+    assert "Koridor" in form["Body"] and "/gorev/" in form["Body"]
+    assert "MediaUrl" not in form
+
+
+def test_critical_goes_to_on_site_responders_only(db, camera, user, twilio):
+    user("mudur").on_site = False
+    user("rehber").phone = "0555 111 11 11"
+    db.commit()
+    inc = incidents.create_incident(
+        db, camera=camera("Koridor"), severity=Severity.CRITICAL, threat_type="Kesici alet"
+    )
+    result = notify.notify_critical(db, inc, wait=True)["whatsapp"]
+    assert set(result) == {"Kemal Aksoy", "Zeynep Arslan", "Emre Şahin"}
+    assert len(twilio) == 3 and all("KRİTİK" in form["Body"] for _, form in twilio)
+
+
+def test_staff_without_a_usable_phone_is_skipped(db, camera, user, twilio):
+    user("guvenlik").phone = None
+    db.commit()
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.CRITICAL)
+    assert notify.notify_critical(db, inc, wait=True)["whatsapp"]["Kemal Aksoy"] == "no_phone"
+
+
+def test_twilio_outage_does_not_raise(db, camera, user, monkeypatch, twilio):
+    monkeypatch.setattr(notify, "_transport", httpx.MockTransport(lambda r: httpx.Response(500)))
+    inc = incidents.create_incident(db, camera=camera("Koridor"), severity=Severity.MEDIUM)
+    assert notify.notify_duty_teacher(inc, user("ogretmen1"), wait=True)["whatsapp"] == "queued"
+
+
+def test_management_can_set_and_clear_phone_numbers(client, login, user):
+    headers = login("mudury")
+    url = f"/api/management/staff/{user('ogretmen1').id}/phone"
+    assert client.put(url, json={"phone": "0532 123 45 67"}, headers=headers).json()["phone"] == (
+        "+905321234567"
+    )
+    assert client.put(url, json={"phone": "abc"}, headers=headers).status_code == 422
+    assert client.put(url, json={"phone": ""}, headers=headers).json()["phone"] is None
+    assert (
+        client.put(url, json={"phone": "0532 123 45 67"}, headers=login("guvenlik")).status_code
+        == 403
+    )

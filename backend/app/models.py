@@ -54,7 +54,6 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), index=True)
     on_site: Mapped[bool] = mapped_column(default=True)
     phone: Mapped[str | None] = mapped_column(String(32))
-    telegram_chat_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class Location(Base):

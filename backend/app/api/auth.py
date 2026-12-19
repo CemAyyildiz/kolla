@@ -12,6 +12,7 @@ from ..db import get_db
 from ..models import Role, User
 from ..security import create_access_token, current_user, verify_password
 from ..serializers import user_out
+from ..services import notify
 
 router = APIRouter()
 MAX_FAILURES, WINDOW_S = 8, 60
@@ -66,6 +67,7 @@ def public_settings() -> dict:
             "principal_claim_s": s.principal_claim_s,
         },
         "llm_configured": runtime.llm.configured,
+        "whatsapp_configured": notify.configured(),
         "detector": runtime.get_pipeline().detector_name,
     }
 
