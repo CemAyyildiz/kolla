@@ -4,7 +4,7 @@
 
 - **Team number:** Group 2
 - **Team members:** Cem Ayyıldız, Batuhan Türk, Aydın Alp Boyacı
-- **Live app:** https://34.62.82.235.sslip.io (the live camera needs HTTPS)
+- **Live app:** https://kolla-okul.duckdns.org (the live camera needs HTTPS)
 - **Presentation / slides:** _to be added_
 
 The user interface is in Turkish, because the product is built for schools in Türkiye. Role names, screen paths and demo usernames below are given as they appear in the app.
