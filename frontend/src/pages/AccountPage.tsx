@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { useSettings } from "../hooks";
 import { toast } from "sonner";
 import { Button, Card, ErrorBox, PageHead } from "../components/ui";
 import { ROLE_LABEL } from "../lib/format";
@@ -9,6 +10,7 @@ const MIN_LENGTH = 10;
 
 export default function AccountPage() {
   const { user } = useAuth();
+  const publicDemo = Boolean(useSettings()?.demo_password);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -43,6 +45,9 @@ export default function AccountPage() {
       <PageHead index="00" eyebrow="Hesap" title={user?.full_name ?? "Hesap"} lead={user ? ROLE_LABEL[user.role] : undefined} />
       <div className="grid grid-2">
         <Card title="Parola değiştir">
+          {publicDemo ? (
+            <p className="muted">Bu herkese açık bir demo; hesaplar herkesin ortak kullanımı için açık olduğundan parola değiştirme kapalıdır.</p>
+          ) : (
           <form className="stack" onSubmit={submit} noValidate>
             <div>
               <label htmlFor="pw-current">Mevcut parola</label>
@@ -73,6 +78,7 @@ export default function AccountPage() {
               <Button type="submit" variant="ink" busy={busy} disabled={!ready}>Parolayı değiştir</Button>
             </div>
           </form>
+          )}
         </Card>
       </div>
     </>

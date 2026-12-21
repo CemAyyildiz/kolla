@@ -21,6 +21,8 @@ Each role has its own screen. All accounts share the same password: **`nobetci-d
 | School counselor (*rehber öğretmen*) | `rehber` | `/rehberlik` |
 | District education official (*ilçe millî eğitim yetkilisi*) | `ilce` | `/ilce` |
 
+The live site runs with `PUBLIC_DEMO=true`: the login page shows the password and each role chip signs straight in, while password, staff and duty-shift changes are switched off so one visitor cannot lock the others out.
+
 `/112` (the 112 emergency console, labelled "Simulation Mode") requires a login because it shows incident details; after signing in as the security guard, vice principal or principal, open it from the top menu. The only page without a login is `/gorev/<link>`, which the duty teacher opens on their phone: the link is signed, arrives by WhatsApp and is also shown in the management panel. Opening the link marks the incident as "seen"; the teacher does not need to press a separate button. To change a password, sign in and click your name in the top bar.
 
 ## Problem and Solution

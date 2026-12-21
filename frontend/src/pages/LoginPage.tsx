@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { useSettings } from "../hooks";
 import { HazardTape, Wordmark } from "../components/Brand";
 import { DEMO_MARKS, SchoolMap } from "../components/SchoolMap";
 import { Button, ErrorBox } from "../components/ui";
@@ -25,6 +26,7 @@ const FLOW = [
 
 export default function LoginPage() {
   const { user, login } = useAuth();
+  const demoPassword = useSettings()?.demo_password ?? null;
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -33,17 +35,32 @@ export default function LoginPage() {
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const signIn = async (name: string, secret: string) => {
     setBusy(true);
     setError(null);
     try {
-      const u = await login(username.trim(), password);
+      const u = await login(name.trim(), secret);
       navigate(homeFor(u.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void signIn(username, password);
+  };
+
+  // In the public demo a role chip signs straight in; otherwise it only fills the username.
+  const pickDemo = (name: string) => {
+    if (demoPassword) {
+      setUsername(name);
+      setPassword(demoPassword);
+      void signIn(name, demoPassword);
+    } else {
+      setUsername(name);
     }
   };
 
@@ -103,14 +120,22 @@ export default function LoginPage() {
             </Button>
           </form>
           <aside className="hint" aria-label="Demo hesapları">
-            <p className="eyebrow">Demo hesapları · parola README'de</p>
+            {demoPassword ? (
+              <>
+                <p className="eyebrow">Demo hesapları · tıkla ve gir</p>
+                <p className="demo-password">Parola: <code>{demoPassword}</code></p>
+              </>
+            ) : (
+              <p className="eyebrow">Demo hesapları · parola README'de</p>
+            )}
             <ul className="role-chips">
               {DEMO.map(([name, role]) => (
                 <li key={name}>
                   <button
                     type="button"
                     className={username === name ? "role-chip role-chip-on" : "role-chip"}
-                    onClick={() => setUsername(name)}
+                    disabled={busy}
+                    onClick={() => pickDemo(name)}
                   >
                     <code>{name}</code>
                     <span>{role}</span>

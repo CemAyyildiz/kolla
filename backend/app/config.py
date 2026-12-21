@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     quiet_settle_s: int = 75
     # Demo only: a video played on a phone held up to the camera stands in for the scene.
     screen_replay_demo: bool = False
+    # Public demo: the demo password is shown on the login page, and changes that would lock
+    # other visitors out or break routing (passwords, staff, duty shifts) are refused.
+    public_demo: bool = False
 
     @property
     def llm_configured(self) -> bool:

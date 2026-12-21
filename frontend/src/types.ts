@@ -138,6 +138,8 @@ export interface PublicSettings {
   };
   llm_configured: boolean;
   detector: string;
+  /** Set only in the public demo, where every visitor is meant to see it. */
+  demo_password?: string | null;
 }
 
 export interface FrameResult {

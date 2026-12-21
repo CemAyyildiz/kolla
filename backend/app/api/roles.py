@@ -24,7 +24,7 @@ from ..models import (
     User,
     Violation,
 )
-from ..security import hash_password, require_roles
+from ..security import hash_password, not_in_public_demo, require_roles
 from ..serializers import case_file_out, location_out, shift_out, user_out
 from ..services import notify, reports
 
@@ -32,6 +32,7 @@ router = APIRouter()
 counselor = require_roles(Role.COUNSELOR)
 manager = require_roles(*MANAGEMENT)
 district_only = require_roles(Role.DISTRICT)
+demo_lock = [Depends(not_in_public_demo)]
 STAFF_ROLES = (Role.SECURITY, Role.DUTY_TEACHER, Role.VICE_PRINCIPAL, Role.PRINCIPAL)
 
 
@@ -175,7 +176,7 @@ def staff(db: Session = Depends(get_db), _: User = Depends(manager)) -> list[dic
     return [user_out(u, with_phone=True) for u in rows]
 
 
-@router.post("/management/staff")
+@router.post("/management/staff", dependencies=demo_lock)
 def add_staff(body: NewStaff, db: Session = Depends(get_db), _: User = Depends(manager)) -> dict:
     """Staff without a password only receive alerts; with one they can also log in."""
     if db.scalar(select(User.id).where(User.username == body.username)) is not None:
@@ -199,7 +200,7 @@ def add_staff(body: NewStaff, db: Session = Depends(get_db), _: User = Depends(m
     return user_out(user, with_phone=True)
 
 
-@router.delete("/management/staff/{user_id}")
+@router.delete("/management/staff/{user_id}", dependencies=demo_lock)
 def delete_staff(user_id: int, db: Session = Depends(get_db), me: User = Depends(manager)) -> dict:
     target = db.get(User, user_id)
     if target is None or target.role not in STAFF_ROLES:
@@ -230,7 +231,7 @@ def delete_staff(user_id: int, db: Session = Depends(get_db), me: User = Depends
     return {"deleted": user_id}
 
 
-@router.put("/management/staff/{user_id}/on-site")
+@router.put("/management/staff/{user_id}/on-site", dependencies=demo_lock)
 def set_on_site(
     user_id: int, body: OnSite, db: Session = Depends(get_db), _: User = Depends(manager)
 ) -> dict:
@@ -242,7 +243,7 @@ def set_on_site(
     return user_out(target, with_phone=True)
 
 
-@router.put("/management/staff/{user_id}/phone")
+@router.put("/management/staff/{user_id}/phone", dependencies=demo_lock)
 def set_phone(
     user_id: int, body: Phone, db: Session = Depends(get_db), _: User = Depends(manager)
 ) -> dict:
@@ -262,7 +263,7 @@ def duty_shifts(db: Session = Depends(get_db), _: User = Depends(manager)) -> li
     return [shift_out(s) for s in db.scalars(select(DutyShift).order_by(DutyShift.id))]
 
 
-@router.put("/management/duty-shifts")
+@router.put("/management/duty-shifts", dependencies=demo_lock)
 def replace_duty_shifts(
     body: ShiftsBody, db: Session = Depends(get_db), _: User = Depends(manager)
 ) -> list[dict]:

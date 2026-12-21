@@ -10,7 +10,13 @@ from .. import runtime
 from ..config import get_settings
 from ..db import get_db
 from ..models import Role, User
-from ..security import create_access_token, current_user, hash_password, verify_password
+from ..security import (
+    create_access_token,
+    current_user,
+    hash_password,
+    not_in_public_demo,
+    verify_password,
+)
 from ..serializers import user_out
 from ..services import notify
 
@@ -55,7 +61,7 @@ class PasswordBody(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
-@router.post("/auth/password", status_code=204)
+@router.post("/auth/password", status_code=204, dependencies=[Depends(not_in_public_demo)])
 def change_password(
     body: PasswordBody,
     request: Request,
@@ -92,6 +98,8 @@ def public_settings() -> dict:
         "llm_configured": runtime.llm.configured,
         "whatsapp_configured": notify.configured(),
         "screen_replay_demo": s.screen_replay_demo,
+        # Only in the public demo, where the password is meant to be seen by every visitor.
+        "demo_password": s.seed_password if s.public_demo else None,
         "detector": runtime.get_pipeline().detector_name,
     }
 

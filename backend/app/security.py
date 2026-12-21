@@ -95,3 +95,9 @@ def require_roles(*roles: Role):
         return user
 
     return dependency
+
+
+def not_in_public_demo() -> None:
+    """Refuse a change that one visitor of the public demo could use to spoil it for others."""
+    if get_settings().public_demo:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Herkese açık demoda bu işlem kapalı")
