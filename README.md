@@ -1,123 +1,129 @@
 # Kolla
 
-> Proje geliştirme sırasında **Nöbetçi** adını taşıyordu. Ürün adı, "nöbetçi öğretmen" rolüyle karışmaması için **Kolla** ("kollamak") olarak değiştirildi; marka rehberi: [`docs/brand.md`](docs/brand.md).
+> During development the project was called **Nöbetçi** ("on duty"). It was renamed **Kolla** (from the Turkish verb *kollamak*, "to keep watch over") so the product would not be confused with the school's *nöbetçi öğretmen* (duty teacher) role. Brand guide: [`docs/brand.md`](docs/brand.md).
 
-- **Takım Numarası:** Group 2
-- **Takım Üyeleri:** Cem Ayyıldız, Batuhan Türk, Aydın Alp Boyacı
-- **Canlı Uygulama URL:** http://group2.gdgoncampusyu.com (HTTPS'e yönlenir; canlı kamera HTTPS ister)
-- **Sunum / Slayt Linki (varsa):** _doldurulacak_
+- **Team number:** Group 2
+- **Team members:** Cem Ayyıldız, Batuhan Türk, Aydın Alp Boyacı
+- **Live app:** https://kolla-okul.duckdns.org (the live camera needs HTTPS)
+- **Presentation / slides:** _to be added_
 
-## Test / Demo Hesabı
+The user interface is in Turkish, because the product is built for schools in Türkiye. Role names, screen paths and demo usernames below are given as they appear in the app.
 
-Her rolün kendi ekranı vardır. Parola hepsinde aynıdır: **`nobetci-demo-2026`**
+## Test / Demo Accounts
 
-| Rol | Kullanıcı adı | Ekran |
+Each role has its own screen. All accounts share the same password: **`nobetci-demo-2026`**
+
+| Role | Username | Screens |
 | --- | --- | --- |
-| Güvenlik görevlisi | `guvenlik` | `/guvenlik`, `/kamera` |
-| Müdür yardımcısı | `mudury` | `/yonetim`, `/kamera` |
-| Müdür | `mudur` | `/yonetim`, `/kamera` |
-| Rehber öğretmen | `rehber` | `/rehberlik` |
-| İlçe millî eğitim yetkilisi | `ilce` | `/ilce` |
+| Security guard (*güvenlik görevlisi*) | `guvenlik` | `/guvenlik`, `/kamera` |
+| Vice principal (*müdür yardımcısı*) | `mudury` | `/yonetim`, `/kamera` |
+| Principal (*müdür*) | `mudur` | `/yonetim`, `/kamera` |
+| School counselor (*rehber öğretmen*) | `rehber` | `/rehberlik` |
+| District education official (*ilçe millî eğitim yetkilisi*) | `ilce` | `/ilce` |
 
-`/112` (Simülasyon Modu etiketli 112 konsolu) olay ayrıntısı gösterdiği için giriş ister; güvenlik, müdür yardımcısı veya müdür hesabıyla girdikten sonra üst menüden açılır. Giriş gerektirmeyen tek sayfa, nöbetçi öğretmenin telefonunda açtığı `/gorev/<bağlantı>` sayfasıdır: bağlantı imzalıdır, WhatsApp mesajıyla gelir ve yönetim panelinde de görünür. Öğretmen bağlantıyı açtığında olay "görüldü" olur; ayrı bir düğmeye basması gerekmez. Parola, giriş yaptıktan sonra üst çubuktaki ada tıklanarak değiştirilir.
+`/112` (the 112 emergency console, labelled "Simulation Mode") requires a login because it shows incident details; after signing in as the security guard, vice principal or principal, open it from the top menu. The only page without a login is `/gorev/<link>`, which the duty teacher opens on their phone: the link is signed, arrives by WhatsApp and is also shown in the management panel. Opening the link marks the incident as "seen"; the teacher does not need to press a separate button. To change a password, sign in and click your name in the top bar.
 
-## Problem ve Çözüm
+## Problem and Solution
 
-Okullar her koridoru kameraya kaydediyor ama olay yaşanırken görüntüye bakan kimse yok; kayıtlar zarar oluştuktan sonra izleniyor, zorbalık tek tek anlara bölündüğü için görünmüyor ve geç kalınan müdahalenin izi tutulmuyor. Kolla kamera karelerini izler, olayı ciddiyetine göre sınıflar ve saniyeler içinde doğru kişiye iletir: kritik olayda güvenlik ve yönetime alarm ile 112 için acil durum paketi, yaralanmasız kavgada en yakın nöbetçi öğretmene görev mesajı, olası zorbalıkta rehber öğretmene vaka dosyası. Yanıtsız kalan her adım kayda geçer ve ilçeye giden raporda görünür.
+Schools record every corridor on camera, but nobody is watching while an incident is happening. Footage is reviewed after the harm is done, bullying stays invisible because it is split into many small moments, and nobody keeps track of how late the response was. Kolla watches camera frames, classifies each incident by severity and routes it to the right person within seconds: for a critical incident, an alarm to security and management plus an emergency package for 112; for a fight without injuries, a task message to the nearest duty teacher; for possible bullying, a case file for the school counselor. Every step left unanswered is logged and appears in the report sent to the district.
 
-Kolla bir erken uyarı ve karar destek katmanıdır. Güvenlik görevlisinin veya öğretmenin yerini almaz, kimseye disiplin işlemi uygulamaz ve her saldırıyı engellediğini iddia etmez.
+Kolla is an early-warning and decision-support layer. It does not replace the security guard or the teacher, it does not take disciplinary action against anyone, and it does not claim to prevent every attack.
 
-## Agentic Mimari
+## Agentic Architecture
 
-![Üç agent tek bir olay kaydını paylaşır](docs/agent-mimarisi.png)
+![Three agents share one incident record](docs/agent-mimarisi.png)
 
-Üç agent aynı olay kaydı üzerinde çalışır. Her agent bir LLM tool-calling döngüsüdür (`backend/app/llm/loop.py`); hangi aracı hangi sırayla çağıracağına model karar verir ve her adım "agent karar izi" olarak veritabanına yazılıp yönetim panelinde canlı gösterilir.
+Three agents work on the same incident record. Each agent is an LLM tool-calling loop (`backend/app/llm/loop.py`): the model decides which tool to call and in what order, and every step is written to the database as an "agent decision trace" and shown live in the management panel.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Google Gemini, OpenAI uyumlu uç nokta üzerinden. Birincil model `gemini-flash-lite-latest` (tur başına yaklaşık 1 sn); yedek model `gemini-flash-latest` (düşük akıl yürütme çabasıyla, birincil hata verirse devreye girer). Sağlayıcı koda gömülü değildir: `.env` içindeki `LLM_BASE_URL`, `LLM_MODEL` ve `LLM_FALLBACK_*` ile OpenAI uyumlu herhangi bir uç noktaya çevrilebilir.
-- **Agent Araçları (Tools):**
-  - Olay agent'ı: `describe_clip`, `get_zone_schedule`, `get_location_history`, `verify_multi_frame`, `alert_security_and_management`, `dispatch_emergency_package`, `find_duty_teacher`, `notify_duty_teacher`, `log_incident`
-  - Denetim agent'ı: `get_response_stats`, `get_open_incidents`, `get_violations`, `build_report`
-  - Örüntü agent'ı: `get_observations`, `open_case_file`, `add_to_case_file`, `adjust_threshold`, `get_clusters`, `build_counselor_report`
-- **Çok Adımlı Akış:**
-  1. Kamera saniyede yaklaşık 4 kare gönderir. Yerel ön filtre (hareket ölçümü, isteğe bağlı YOLO-World nesne tespiti) yalnızca şüpheli anları ayırır ve tetiklemeden önceki yaklaşık 3 saniyeyi kapsayan 5 karelik bir klip çıkarır; yüzler modele gitmeden önce sunucuda bulanıklaştırılır. Kamera sayfasındaki "agent inceliyor" yazısı olay demek değildir; klibin agent'a gittiğini gösterir.
-  2. Olay agent'ı `describe_clip` ile kaydı yorumlatır, ardından bağlamı doğrular: `get_zone_schedule` (o mekânda şu an ne dersi var, hangi nesne olağan), `get_location_history`, gerekirse `verify_multi_frame` ile ikinci bağımsız bakış. Resim atölyesindeki makas bu adımda "tehdit bastırıldı" olur.
-  3. Agent seviyeye göre yönlendirme aracını çağırır ve `log_incident` ile tek cümlelik gerekçesini kaydeder.
-  4. Orta seviye olayda kimsenin "ilgileniyorum" demesi beklenmez: nöbetçi öğretmen mesajı alır ve gider, sonucu sistem sahnenin kendisinden okur. Kavga 75 saniye boyunca kamerada görülmezse olay kendiliğinden kapanır ve kimseye ihlal yazılmaz. Kavga sürerken süre dolarsa zincir işler: nöbetçi öğretmen → müdür yardımcısı → müdür → ilçe raporu; aşılan her süre ihlal kaydı olur. Kritik olayda ise güvenliğin olayı üstlenmesi beklenir ve olay kendiliğinden kapanmaz.
-  5. Örüntü agent'ı aynı yer ve saat diliminde biriken düşük seviyeli gözlemleri inceler, vaka dosyası açar; rehber öğretmenin "geçerli / asılsız" kararı o konumun eşiğini değiştirir.
-- **Bellek:** Olay kaydı (her olay, gerekçe, süreler), gözlem deposu (yer ve saat dilimine göre), geri bildirim deposu (rehber öğretmen kararlarıyla ayarlanan eşikler).
-- **Kodda zorlanan kurallar (modele bırakılmaz):**
-  - Kritik seviye iki bağımsız sinyal gerektirir; tek sinyalle gelen alarm isteği reddedilir.
-  - Model yanıt vermezse veya karar vermeden durursa olay kaybolmaz; "manuel inceleme" olarak müdür yardımcısına düşer.
-  - Müdahale süreleri deterministik bir zamanlayıcıyla işler; bir güvenlik süresi LLM sağlayıcısının ayakta olmasına bağlı olamaz.
-  - Orta seviye (kavga) bildirimi, görüntü tarifinde en az iki kişi arasında fiziksel çatışma yoksa reddedilir; tek kişinin el hareketi kavga sayılmaz.
-  - Kişi sayısı yalnızca olaya karışanları sayar; çevredekiler ayrı tutulur.
-  - Aynı konumda 3 dakika içinde aynı seviyede açık olay varsa yeni klip o olaya eklenir, ikinci alarm gitmez.
-  - 112 hiçbir zaman otomatik aranmaz.
+- **LLM provider / model:** Google Gemini through its OpenAI-compatible endpoint. The primary model is `gemini-flash-lite-latest` (about 1 s per turn); the fallback is `gemini-flash-latest` with low reasoning effort, used when the primary fails. The provider is not hard-coded: `LLM_BASE_URL`, `LLM_MODEL` and `LLM_FALLBACK_*` in `.env` can point it at any OpenAI-compatible endpoint.
+- **Agent tools:**
+  - Incident agent: `describe_clip`, `get_zone_schedule`, `get_location_history`, `verify_multi_frame`, `alert_security_and_management`, `dispatch_emergency_package`, `find_duty_teacher`, `notify_duty_teacher`, `log_incident`
+  - Audit agent: `get_response_stats`, `get_open_incidents`, `get_violations`, `build_report`
+  - Pattern agent: `get_observations`, `open_case_file`, `add_to_case_file`, `adjust_threshold`, `get_clusters`, `build_counselor_report`
+- **Multi-step flow:**
+  1. The camera sends about 4 frames per second. A local pre-filter (motion measurement, optional YOLO-World object detection) singles out suspicious moments and cuts a 5-frame clip covering roughly the 3 seconds before the trigger; faces are blurred on the server before anything reaches the model. "Agent reviewing" on the camera page does not mean an incident; it means a clip was sent to the agent.
+  2. The incident agent has the clip described with `describe_clip`, then checks the context: `get_zone_schedule` (which lesson is running in that room right now, which objects are normal there), `get_location_history`, and if needed `verify_multi_frame` for a second, independent look. This is the step where scissors in the art room become "threat suppressed".
+  3. The agent calls the routing tool for the severity level and records a one-sentence justification with `log_incident`.
+  4. For a medium-level incident nobody has to say "I'm on it": the duty teacher gets the message and goes, and the system reads the outcome from the scene itself. If the fight is no longer seen on camera for 75 seconds, the incident closes on its own and no violation is recorded against anyone. If the deadline passes while the fight is still going, the chain runs: duty teacher → vice principal → principal → district report, and every missed deadline is recorded as a violation. A critical incident, by contrast, must be claimed by security and never closes on its own.
+  5. The pattern agent reviews low-level observations that accumulate at the same place and time slot and opens a case file; the counselor's "valid / unfounded" decision changes the threshold for that location.
+- **Memory:** the incident log (every incident, justification and timing), the observation store (by place and time slot) and the feedback store (thresholds adjusted by counselor decisions).
+- **Rules enforced in code (not left to the model):**
+  - The critical level requires two independent signals; an alarm request backed by a single signal is rejected.
+  - If the model does not answer or stops without a decision, the incident is not lost; it goes to the vice principal as "manual review".
+  - Response deadlines run on a deterministic timer; a safety deadline must not depend on the LLM provider being up.
+  - A medium-level (fight) notification is rejected unless the scene description shows physical conflict between at least two people; one person's hand movement is not a fight.
+  - The person count includes only those involved; bystanders are counted separately.
+  - If an open incident at the same level exists at the same location within 3 minutes, the new clip is attached to it and no second alarm is sent.
+  - 112 is never called automatically.
 
-## Teknoloji Yığını ve Sunucu Yayını
+## Tech Stack and Deployment
 
-- **Frontend:** React 18, Vite, TypeScript; Radix UI (sekme, anahtar, ipucu), Motion (animasyon), Phosphor Icons, Sonner (bildirim), NumberFlow (canlı sayaç); Archivo ve Martian Mono yazı tipleri (siteyle birlikte sunulur)
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet yüz tespiti), httpx
-- **Veritabanı:** PostgreSQL 16. Şema Alembic göçleriyle sürümlenir ve açılışta uygulanır (`backend/app/migrations/`).
-- **Deploy Yöntemi:** Docker Compose (PostgreSQL + API + Caddy + yedekleme). Veritabanı 6 saatte bir sıkıştırılmış olarak yedeklenir, 7 günden eski yedekler silinir (`deploy/backup.sh`). Sunucuda güvenlik duvarı yalnızca 22, 80 ve 443 numaralı kapıları açar; güvenlik güncellemeleri otomatik kurulur. Caddy statik arayüzü sunar ve `/api` ile WebSocket'i API'ye yönlendirir.
-- **Kullanılan Hazır Template / Starter / MCP (varsa):** Hazır şablon kullanılmadı. Geliştirmede Claude Code kullanıldı. Üçüncü taraf bileşenler: OpenCV Zoo YuNet yüz tespit modeli (`backend/app/vision/models/`, MIT lisansı); isteğe bağlı Ultralytics YOLO-World (AGPL-3.0 lisansı, yalnızca `WITH_YOLO=1` ile kurulur).
+- **Frontend:** React 18, Vite, TypeScript; Radix UI (tabs, switches, tooltips), Motion (animation), Phosphor Icons, Sonner (toasts), NumberFlow (live counters); Archivo and Martian Mono fonts (self-hosted)
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, OpenCV (YuNet face detection), httpx
+- **Database:** PostgreSQL 16. The schema is versioned with Alembic migrations and applied on startup (`backend/app/migrations/`).
+- **Deployment:** Docker Compose (PostgreSQL + API + Caddy + backups) on a Google Cloud Compute Engine VM (`e2-small`, `europe-west1`). The database is backed up compressed every 6 hours and backups older than 7 days are deleted (`deploy/backup.sh`). The firewall rule for the app opens only ports 80 and 443; SSH is on 22. Caddy serves the static frontend, proxies `/api` and the WebSocket to the API, and obtains the HTTPS certificate itself.
+- **Templates / starters / MCP used:** No template was used. Claude Code was used during development. Third-party components: the OpenCV Zoo YuNet face detection model (`backend/app/vision/models/`, MIT licence); optional Ultralytics YOLO-World (AGPL-3.0 licence, installed only with `WITH_YOLO=1`).
 
-## Kurulum ve Çalıştırma (Lokal)
+## Local Setup
 
-1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`POSTGRES_PASSWORD`, `JWT_SECRET`, `WEBHOOK_SECRET`, `SEED_PASSWORD`, `LLM_*`).
-2. Docker ile tamamını başlatın:
+1. Copy `.env.example` to `.env` and fill in the required values (`POSTGRES_PASSWORD`, `JWT_SECRET`, `WEBHOOK_SECRET`, `SEED_PASSWORD`, `LLM_*`).
+2. Start everything with Docker:
    - `docker compose up -d --build`
-   - Uygulama `http://localhost` adresinde açılır.
-3. Docker olmadan geliştirme:
-   - Backend: `cd backend && uv sync && SEED_PASSWORD=nobetci-demo-2026 uv run uvicorn app.main:app --port 8000` (ayar verilmezse SQLite kullanır)
+   - The app opens at `http://localhost`.
+3. Development without Docker:
+   - Backend: `cd backend && uv sync && SEED_PASSWORD=nobetci-demo-2026 uv run uvicorn app.main:app --port 8000` (uses SQLite when no database is configured)
    - Frontend: `cd frontend && npm install && npm run dev` → `http://localhost:5173`
-4. Kontroller:
+4. Checks:
    - `cd backend && uv run ruff check . && uv run pytest`
    - `cd frontend && npm run lint && npm test && npm run build`
 
-Sunucuda alan adıyla HTTPS açmak için `.env` içine `SITE_ADDRESS=http://group2.gdgoncampusyu.com, group2.gdgoncampusyu.com` yazın; Caddy sertifikayı kendisi alır.
+## Deploying to a Server
 
-## Personel Yönetimi
+`deploy/push.sh user@host` copies the working tree to `/opt/nobetci` on the server and runs `deploy/bootstrap.sh` there, which installs Docker if needed, creates `.env` with freshly generated secrets on the first run and (re)starts the stack. After the first run, add `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` to `/opt/nobetci/.env` and run the script again.
 
-Müdür ve müdür yardımcısı **Yönetim paneli → Nöbet ve personel** sekmesinden personel ekler ve siler; kayıtlar veritabanındaki `users` tablosunda tutulur. Parolasız eklenen kişi yalnızca bildirim alır, parola verilirse (en az 8 karakter) kendi ekranına giriş yapabilir. Olay kaydında adı geçen (görevlendirilen, üstlenen, 112'yi arayan) kişi silinemez; müdahale kaydı bozulmasın diye bunun yerine "Yerinde değil" olarak işaretlenir. Kişi kendi hesabını silemez.
+To serve HTTPS, set `SITE_ADDRESS` in `.env` to the domain (for example `SITE_ADDRESS=kolla.example.com`) and `PUBLIC_BASE_URL` to `https://` plus that domain; Caddy obtains the certificate itself. Without a domain, `<server-ip>.sslip.io` resolves to the server IP and works the same way.
 
-## Yerel ön filtre: model yalnızca gerektiğinde
+## Staff Management
 
-Soru: yapay zekâ 7/24 bütün kameraları mı izler? Hayır olmalı. Kameraları ücretsiz yerel kod izler; model yalnızca yeni bir durumda, yüzleri bulanık birkaç kareyle danışılan uzmandır. Tasarım `docs/superpowers/specs/2026-12-19-local-prefilter-design.md` dosyasındadır, uygulama `feat/local-prefilter` dalındadır:
+The principal and vice principal add and remove staff under **Management panel → Duty and staff** (*Yönetim paneli → Nöbet ve personel*); records live in the `users` table. A person added without a password only receives notifications; with a password (at least 8 characters) they can sign in to their own screen. A person named in the incident log (assigned, claimed, or called 112) cannot be deleted, so the response record stays intact; they are marked "Not on site" (*Yerinde değil*) instead. Nobody can delete their own account.
 
-- Hareket ölçümü ve yüz bulanıklaştırma her karede çalışır; hareket yoksa başka hiçbir şey çalışmaz.
-- Hareket varsa okul sınıflarıyla sabitlenmiş YOLO-World modeli (ONNX, torch gerektirmez, ~40 ms/kare) kişileri ve tehlikeli nesneleri bulur.
-- Kadrajda kişi yoksa model hiç çağrılmaz: boş koridor, kapı, ışık değişimi ve gece bedavadır.
-- Kişi varsa model yalnızca yeni bir durumda çağrılır: kadraja yeni biri girdiğinde, iç içe iki kişide yoğun hareket sürdüğünde, biri yere düştüğünde ya da yerel model silah gördüğünde. Model "normal" dediği sahneyi 1 dakikadan 5 dakikaya uzayan aralıklarla yeniden kontrol eder.
-- İlk görüntü çağrısı açıkça "normal" derse olay ajan çalışmadan kapanır (yaklaşık 6 çağrı yerine 1).
-- Ölçüm: demo videolarında kişi tespiti telefon ekranı üzerinden de çalıştı; silah tespiti ise telefon ekranında başarısız oldu. Bu yüzden silah kararı yerel modele değil büyük modele bırakılır.
+## Local Pre-filter: the Model Only When Needed
 
-## Gizlilik
+Question: does the AI watch every camera 24/7? It should not. Free local code watches the cameras; the model is the expert consulted only in a new situation, with a few face-blurred frames. The design is in `docs/superpowers/specs/2026-12-19-local-prefilter-design.md` and the implementation is on the `feat/local-prefilter` branch:
 
-- Yüz tanıma, kimlik tespiti ve öğrenci bazında profil yoktur. Örüntüler kişiye göre değil, yer ve saat dilimine göre tutulur.
-- Ham kare diske yazılmaz ve sunucudan çıkmaz. Modele yalnızca yüzü bulanıklaştırılmış kare gider.
-- Tehdit yoksa kare bellekten atılır; veritabanında yalnızca metin kaydı kalır. Doğrulanan olaylarda tek bir bulanık kanıt karesi saklanır; saklama süresi (varsayılan 30 gün) dolan kareler saatte bir çalışan bir iş tarafından silinir.
-- İlçe yetkilisi yalnızca sayıları görür; hiçbir görüntüye erişemez.
+- Motion measurement and face blurring run on every frame; with no motion, nothing else runs.
+- With motion, a YOLO-World model fixed to school classes (ONNX, no torch required, ~40 ms per frame) finds people and dangerous objects.
+- With nobody in the frame, the model is never called: empty corridors, doors, lighting changes and nights cost nothing.
+- With people in the frame, the model is called only in a new situation: someone new enters, intense movement continues between two people in contact, someone falls, or the local model sees a weapon. A scene the model called "normal" is rechecked at intervals growing from 1 to 5 minutes.
+- If the first vision call clearly says "normal", the incident closes without running the agent (1 call instead of about 6).
+- Measurement: on the demo videos, person detection also worked through a phone screen; weapon detection on a phone screen failed. That is why the weapon decision is left to the large model, not the local one.
 
-## Bilinen Kısıtlar (varsa)
+## Privacy
 
-- **112 gönderimi simülasyondur.** 112'nin otomatik ihbar için açık bir arayüzü yoktur ve asılsız ihbar suçtur. Acil durum paketi yalnızca `/112` adresindeki "Simülasyon Modu" konsoluna düşer; "112'yi ara" tuşu çağrıyı gerçekten başlatmaz, kimin ne zaman bastığını kaydeder.
-- **Görüntüler canlandırmadır.** Demoda yalnızca takım üyelerinin oynadığı sahneler ve kurgu videolar (film, dizi, stok) kullanılır; gerçek okul veya öğrenci görüntüsü kullanılmaz.
-- **Canlı kamera HTTPS ister.** Tarayıcılar kameraya yalnızca HTTPS veya localhost üzerinde izin verir. HTTP adresinde `/kamera` sayfası video yükleme ile çalışır.
-- **Yüz bulanıklaştırma kimliği tamamen gizlemez.** Kıyafet ve beden görünür kalır; çok küçük veya arkası dönük yüzler kaçabilir.
-- **Nesne tespiti isteğe bağlıdır.** `WITH_YOLO=0` iken ön filtre yalnızca hareket ölçer; kritik karar için gereken iki sinyal bu durumda görüntü modelinin iki bağımsız değerlendirmesinden gelir.
-- **Kritik olayda telefonla arama yoktur.** 30 saniyede üstlenilmeyen kritik alarm ekranlarda tekrarlanır ve zincirde yükselir; yönetimi telefonla arayan bir servis bağlı değildir.
-- **WhatsApp bildirimi demoda üçüncü taraf bir servisle çalışır.** Kritik olay güvenlik ve yönetime, orta seviye olay nöbetçi öğretmene, yükseltmeler sıradaki role WhatsApp mesajı gönderir (mesajda görüntü yok; konum, olay türü ve bağlantı var). Demoda gönderim CallMeBot üzerinden yapılır: yalnızca kendi telefonundan izin mesajı atan numaralara gider, teslimat bir iki dakika gecikebilir ve metin o servisin sunucusundan geçer; gerçek okul kullanımı için uygun değildir. Resmî yollar da kodda hazırdır ve gerçek hesapla denendi ama hesap onayı gerektirdi: Twilio deneme hesabı serbest metni reddetti (`21654 ContentSid Required`), Meta WhatsApp Cloud API yeni işletme hesabını kilitledi (`131031 Business Account locked`). CallMeBot bir numaraya 4 saatte yalnızca 16 mesajı hemen iletir, fazlasını sıraya alıp geciktirir. Bu yüzden aynı numarayı paylaşan personele mesaj bir kez gider, bir olay için mesaj almış numaraya o olayın yükseltmeleri tekrar gönderilmez ve servis yoğunluk hatası verirse gönderim 3 ve 8 saniye sonra yeniden denenir. Panel bildirimleri ve nöbetçi öğretmenin görev bağlantısı WhatsApp'tan bağımsız çalışır.
-- **Telefondan video oynatma bir demo ayarıdır.** `SCREEN_REPLAY_DEMO=true` iken kameraya tutulan ekrandaki görüntü sahnenin kendisi sayılır. Gerçek kullanımda kapalı olmalıdır; açıkken ekranda gösterilen herhangi bir görüntü olay üretebilir.
-- **Sınıflandırma bir dil-görüntü modelinin yorumudur.** Yanlış alarm ve kaçan olay mümkündür; sistem bu yüzden her kararı gerekçesiyle kaydeder ve son kararı insana bırakır. Bıçaklı kritik senaryo otomatik testlerle doğrulanmıştır; gerçek modelle sınırlı sayıda sahnede denenmiştir.
-- **Tek sunucu, tek süreç.** Kamera kare tamponu, tetikleme sayaçları, giriş denemesi sınırı ve canlı bildirim kanalı API sürecinin belleğindedir. API yeniden başlarsa o anki klipler kaybolur ve ikinci bir sunucu eklenemez; ölçeklemek için bu durumun Redis gibi ortak bir depoya taşınması gerekir. Her güncelleme siteyi yaklaşık yarım dakika kapatır.
-- **Yedekler aynı sunucudadır.** Diskin kendisi kaybolursa yedekler de gider; başka bir yere kopyalama kurulmamıştır.
-- **Oturum anahtarı tarayıcının yerel deposunda tutulur** ve canlı bağlantıda adres satırında taşınır. Sayfaya sızan bir betik anahtarı okuyabilir; `HttpOnly` çereze geçiş yapılmamıştır. Demo hesapları ortak bir parolayla açılır; iki adımlı doğrulama yoktur.
-- **İzleme sınırlıdır.** Kapsayıcı sağlık denetimi veritabanını da yoklar ve hatalar kayda geçer, ama hata takibi ve uyarı servisi bağlı değildir.
-- **Canlı sürümde model çağrısı hareketle tetiklenir.** Bir kamera 20 saniyede en fazla bir klip gönderir (klip başına 3-5 model isteği); günlük kota sınırı yoktur. Kota biterse olaylar "manuel inceleme" olarak yönetime düşer. Modelin yalnızca yeni bir durumda çağrıldığı yerel ön filtre `feat/local-prefilter` dalında geliştiriliyor (aşağıdaki "Yerel ön filtre" bölümü); canlıya henüz alınmadı.
-- **Testler kuralları doğrular, modelin isabetini değil.** 101 backend testi yazılmış senaryolu sahte bir modelle çalışır; gerçek modelin doğruluk ve yanlış alarm oranı ölçülmemiştir. Arayüzün uçtan uca tarayıcı testi yoktur.
-- **"Kavga bitti" kararı kameranın gördüğüne dayanır.** Kavga kadraj dışına taşınırsa ya da kamera o anı kaçırırsa olay bitmiş sayılabilir; bu yüzden olay kaydı silinmez, yönetim panelinde görünür kalır ve bir yetkili sonradan not ekleyip kapatır.
-- **Süreler öneridir** (kritik 30 sn, nöbetçi öğretmen 3 dk, müdür yardımcısı ve müdür 2 dk). Demoda kısaltılabilir; geçerli değerler arayüzün üst çubuğunda yazar.
-- **Hukuki inceleme yapılmamıştır.** Gerçek öğrencilerle kullanım KVKK kapsamında hukuki değerlendirme ve bakanlık izni gerektirir.
+- There is no face recognition, no identification and no per-student profile. Patterns are kept by place and time slot, not by person.
+- Raw frames are never written to disk and never leave the server. Only face-blurred frames are sent to the model.
+- If there is no threat, the frame is dropped from memory and only a text record stays in the database. For confirmed incidents a single blurred evidence frame is kept; frames past the retention period (30 days by default) are deleted by an hourly job.
+- The district official sees numbers only and has no access to any image.
 
-Ürün gereksinimleri: [`docs/PRD.md`](docs/PRD.md)
+## Known Limitations
+
+- **The 112 dispatch is a simulation.** 112 has no public interface for automated reports, and a false report is a crime. The emergency package only reaches the "Simulation Mode" console at `/112`; the "Call 112" button does not actually place a call, it records who pressed it and when.
+- **The footage is staged.** The demo uses only scenes acted by team members and fictional videos (film, TV, stock); no real school or student footage is used.
+- **The live camera needs HTTPS.** Browsers allow camera access only on HTTPS or localhost. Over plain HTTP the `/kamera` page works with video upload only.
+- **Face blurring does not fully hide identity.** Clothing and build stay visible; very small or turned-away faces can be missed.
+- **Object detection is optional.** With `WITH_YOLO=0` the pre-filter only measures motion; the two signals required for a critical decision then come from two independent assessments by the vision model.
+- **There is no phone call for critical incidents.** A critical alarm not claimed within 30 seconds is repeated on screens and escalated up the chain; no service that phones management is connected.
+- **WhatsApp notifications use a third-party service in the demo.** Critical incidents notify security and management, medium incidents notify the duty teacher, and escalations notify the next role by WhatsApp (no image in the message; location, incident type and a link only). In the demo, messages go through CallMeBot: they reach only numbers that opted in from their own phone, delivery can lag by a minute or two, and the text passes through that service's servers, so it is not suitable for real school use. The official routes are implemented and were tried with real accounts, but needed account approval: the Twilio trial account rejected free-form text (`21654 ContentSid Required`), and the Meta WhatsApp Cloud API locked the new business account (`131031 Business Account locked`). CallMeBot delivers only 16 messages per number per 4 hours immediately and queues and delays the rest. So staff sharing a number get one message, a number already notified about an incident is not messaged again for that incident's escalations, and if the service reports it is busy, sending is retried after 3 and 8 seconds. Panel notifications and the duty teacher's task link work independently of WhatsApp.
+- **Playing video from a phone is a demo setting.** With `SCREEN_REPLAY_DEMO=true`, footage on a screen held up to the camera is treated as the scene itself. It must be off in real use; while it is on, any footage shown on a screen can create an incident.
+- **Classification is a vision-language model's interpretation.** False alarms and missed incidents are possible; that is why the system records every decision with its justification and leaves the final decision to a person. The critical knife scenario is verified by automated tests; it has been tried with the real model on a limited number of scenes.
+- **Single server, single process.** The camera frame buffer, trigger counters, login rate limit and live notification channel live in the API process's memory. If the API restarts, clips in flight are lost, and a second server cannot be added; scaling would require moving this state to a shared store such as Redis. Each update takes the site down for about half a minute.
+- **Backups are on the same server.** If the disk itself is lost, the backups go with it; no off-site copy is set up.
+- **The session token is kept in the browser's local storage** and carried in the URL for the live connection. A script injected into the page could read it; there has been no move to an `HttpOnly` cookie. Demo accounts share one password; there is no two-factor authentication.
+- **Monitoring is limited.** The container health check also probes the database and errors are logged, but no error tracking or alerting service is connected.
+- **In the live version, model calls are triggered by motion.** A camera sends at most one clip every 20 seconds (3–5 model requests per clip); there is no daily quota limit. If the quota runs out, incidents fall to management as "manual review". The local pre-filter, where the model is called only in a new situation, is being developed on the `feat/local-prefilter` branch (see "Local Pre-filter" above) and is not live yet.
+- **Tests verify the rules, not the model's accuracy.** The 101 backend tests run against a fake model with scripted scenarios; the real model's accuracy and false-alarm rate have not been measured. There is no end-to-end browser test of the UI.
+- **"The fight is over" is based on what the camera sees.** If the fight moves out of frame or the camera misses the moment, the incident can be treated as over; that is why the incident record is never deleted, stays visible in the management panel, and an authorised person later adds a note and closes it.
+- **Deadlines are suggestions** (critical 30 s, duty teacher 3 min, vice principal and principal 2 min). They can be shortened for a demo; the active values are shown in the top bar of the UI.
+- **No legal review has been done.** Use with real students requires a legal assessment under KVKK (Türkiye's personal data protection law) and permission from the Ministry of National Education.
+
+Product requirements: [`docs/PRD.md`](docs/PRD.md)

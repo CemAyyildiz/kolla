@@ -1,85 +1,85 @@
-# Kolla marka rehberi
+# Kolla brand guide
 
-## Ad
+## Name
 
-**Kolla**, "kollamak" fiilinden gelir: birini gözetmek, korumak, ona göz kulak olmak. Ürün önce "Nöbetçi" adını taşıyordu. Bu ad okuldaki "nöbetçi öğretmen" rolüyle karışıyordu: "Nöbetçi, nöbetçi öğretmene görev gönderir" cümlesi kimin kim olduğunu bulanıklaştırıyordu. Kolla kısa, Türkçe ve emir kipinde bir fiildir; okunduğu gibi yazılır.
+**Kolla** comes from the Turkish verb *kollamak*: to watch over someone, to protect them, to keep an eye on them. The product was first called "Nöbetçi" ("on duty"). That name clashed with the school's *nöbetçi öğretmen* (duty teacher) role: the sentence "Nöbetçi sends a task to the duty teacher" blurred who was who. Kolla is short, Turkish and an imperative verb; it is written the way it is read.
 
-- Yazımı: metin içinde **Kolla**, logoda küçük harfle **kolla**.
-- Slogan: **Her koridoru kollar.** Uzun hâli: *Her koridoru kollar. Doğru kişiye saniyesinde iletir.*
-- Tek cümlelik tanım: Kolla, okul kameralarını izleyen, olayı ciddiyetine göre sınıflayan ve saniyeler içinde doğru kişiye ileten bir erken uyarı ve karar destek katmanıdır.
+- Spelling: **Kolla** in running text, lowercase **kolla** in the logo.
+- Tagline: **Her koridoru kollar.** ("Watches over every corridor.") Long form: *Her koridoru kollar. Doğru kişiye saniyesinde iletir.* ("Watches over every corridor. Reaches the right person within seconds.")
+- One-sentence definition: Kolla is an early-warning and decision-support layer that watches school cameras, classifies each incident by severity and routes it to the right person within seconds.
 
-## Fikir
+## Idea
 
-Görsel dil üç gerçek nesneden gelir:
+The visual language comes from three real objects:
 
-1. **Nöbetçi yeleği.** Reflektif sarı, markanın tek vurgu rengidir. Dikkat isteyen her şeyde kullanılır: birincil düğme, canlı gösterge, etkin menü.
-2. **Okul koridoru.** Beton grisi zemin ve sade, işaret levhası gibi okunan yazı.
-3. **Gece vardiyası.** Asfalt siyahı; güvenlik ekranı, kamera ve 112 konsolu kontrol odası gibi koyu açılır.
+1. **The duty vest.** Reflective yellow is the brand's only accent colour. It is used for everything that needs attention: the primary button, the live indicator, the active menu item.
+2. **The school corridor.** A concrete-grey background and plain type that reads like a sign.
+3. **The night shift.** Asphalt black; the security screen, the camera and the 112 console open dark, like a control room.
 
-Kolla bir "yapay zekâ ürünü" gibi görünmez; bir güvenlik ekipmanı gibi görünür. Mor gradyan, parıltı, sihirli değnek ve robot ikonu kullanılmaz.
+Kolla does not look like an "AI product"; it looks like safety equipment. No purple gradients, sparkles, magic wands or robot icons.
 
 ## Logo
 
-İşaret, kamera vizörünün dört köşesi ve ortasında yelek sarısı bir noktadır: *kadrajdaki an*. Köşeler zeminin metin rengini alır, nokta her zaman sarıdır.
+The mark is the four corners of a camera viewfinder with a vest-yellow dot in the middle: *the moment in frame*. The corners take the background's text colour; the dot is always yellow.
 
-- Kaynak: `frontend/src/components/Brand.tsx` (`LogoMark`, `Wordmark`), favicon: `frontend/public/favicon.svg`.
-- Canlı bağlantı varken nokta yavaşça yanıp söner (`live`).
-- İşaretin çevresinde en az noktanın çapı kadar boşluk bırakılır. İşaret döndürülmez, nokta başka renge boyanmaz.
+- Source: `frontend/src/components/Brand.tsx` (`LogoMark`, `Wordmark`), favicon: `frontend/public/favicon.svg`.
+- While the live connection is up, the dot pulses slowly (`live`).
+- Leave clear space around the mark at least as wide as the dot's diameter. Do not rotate the mark or recolour the dot.
 
-## Renk
+## Colour
 
-| Ad | Değer | Kullanım |
+| Name | Value | Use |
 | --- | --- | --- |
-| Yelek | `#D4F22B` | Birincil düğme, canlı gösterge, etkin menü çizgisi, dizin etiketi. Üzerine her zaman asfalt yazılır. |
-| Asfalt | `#101311` | Ray (sol menü), gece ekranları, metin. |
-| Beton | `#ECEDEA` | Gündüz zemini. |
-| Yüzey | `#FBFBFA` | Kart. |
-| Tebeşir | `#E7EBE4` | Koyu zemindeki metin. |
+| Vest | `#D4F22B` | Primary button, live indicator, active menu line, index label. Always carries asphalt text. |
+| Asphalt | `#101311` | Rail (left menu), night screens, text. |
+| Concrete | `#ECEDEA` | Day background. |
+| Surface | `#FBFBFA` | Card. |
+| Chalk | `#E7EBE4` | Text on dark backgrounds. |
 
-Seviye renkleri anlam taşır ve başka amaçla kullanılmaz:
+Severity colours carry meaning and are not used for anything else:
 
-| Seviye | Renk | Not |
+| Level | Colour | Note |
 | --- | --- | --- |
-| Kritik | `#E5322D` | Kenar çubuğu kırmızı-siyah reflektif şerittir. |
-| Orta | `#F29D12` | |
-| Düşük | `#3166D8` | |
-| Manuel inceleme | `#7A4FD1` | |
-| Bastırıldı | `#8B918A` | |
-| Tamam | `#1E8A4C` | |
+| Critical | `#E5322D` | The side bar is a red-and-black reflective stripe. |
+| Medium | `#F29D12` | |
+| Low | `#3166D8` | |
+| Manual review | `#7A4FD1` | |
+| Suppressed | `#8B918A` | |
+| OK | `#1E8A4C` | |
 
-Sarı metin rengi olarak beyaz zeminde kullanılmaz (okunmaz). Kırmızı yalnızca kritik durum ve yıkıcı işlem içindir.
+Yellow is not used as a text colour on white (it is unreadable). Red is only for critical states and destructive actions.
 
-## Yazı
+## Type
 
-- **Archivo** (değişken genişlik). Başlıklar geniş (`font-stretch` %115–125) ve kalın (800–900): okul levhası gibi uzaktan okunur. Gövde normal genişlikte.
-- **Martian Mono**, %87,5 genişlikte. Etiketler, saatler, olay numaraları ve araç adları. Büyük harf ve geniş harf aralığı yalnızca bu küçük etiketlerde kullanılır.
-- Sayılar her yerde `tabular-nums` ile basılır; geri sayımlar ve istatistikler kayan rakamla (NumberFlow) değişir.
+- **Archivo** (variable width). Headings are wide (`font-stretch` 115–125%) and heavy (800–900), readable from a distance like a school sign. Body text is normal width.
+- **Martian Mono** at 87.5% width. Labels, times, incident numbers and tool names. Capitals and wide letter spacing are used only for these small labels.
+- Numbers are always set with `tabular-nums`; countdowns and statistics change with rolling digits (NumberFlow).
 
-## Motifler
+## Motifs
 
-- **Reflektif şerit** (`HazardTape`): 45° sarı-siyah ya da kırmızı-siyah bant. Yalnızca giriş ekranında, 112 simülasyon bandında ve kritik alarmda.
-- **Vizör çerçevesi** (`.viewfinder`): kanıt karesi ve kamera görüntüsü dört köşe işaretiyle çerçevelenir; canlıyken `● REC`.
-- **Dizin etiketi** (`01 · YÖNETİM`): her sayfa başlığının üstünde.
-- **Kat planı** (`Schematic`): giriş ekranında kameraların okulu nasıl kolladığını anlatır.
+- **Reflective tape** (`HazardTape`): a 45° yellow-and-black or red-and-black band. Only on the login screen, the 112 simulation banner and the critical alarm.
+- **Viewfinder frame** (`.viewfinder`): evidence frames and camera images are framed with four corner marks; `● REC` while live.
+- **Index label** (`01 · YÖNETİM`): above every page title.
+- **Floor plan** (`Schematic`): on the login screen, shows how the cameras watch over the school.
 
-## Ses ve dil
+## Voice and language
 
-Kolla sakin, kısa ve kesin konuşur; bir telsiz anonsu gibi.
+Kolla speaks calmly, briefly and precisely, like a radio announcement. The UI copy is Turkish; examples are given with translations.
 
-- Ne olduğunu, nerede olduğunu ve ne yapılacağını söyler: "Olay yerine gitmeyin. Öğrencileri uzaklaştırın."
-- Düğmeler fiildir ve kim yaptığını anlatır: "Müdahale ediyorum", "112'yi ara", "Olay bitti, şimdi kapat".
-- Abartmaz, korkutmaz, söz vermez. "Her saldırıyı önler" denmez; "erken uyarı ve karar destek" denir.
-- Kişiyi değil yeri ve saati anlatır: "Koridor B, 10:20–10:30", "3. sınıftaki öğrenci" değil.
-- Simülasyon olduğunu her zaman açıkça söyler.
+- It says what happened, where, and what to do: "Olay yerine gitmeyin. Öğrencileri uzaklaştırın." ("Do not go to the scene. Move the students away.")
+- Buttons are verbs and say who is acting: "Müdahale ediyorum" ("I'm responding"), "112'yi ara" ("Call 112"), "Olay bitti, şimdi kapat" ("Incident over, close now").
+- It does not exaggerate, frighten or promise. Never "prevents every attack"; always "early warning and decision support".
+- It describes the place and time, not the person: "Koridor B, 10:20–10:30" ("Corridor B, 10:20–10:30"), not "the student in grade 3".
+- It always says clearly when something is a simulation.
 
-## Arayüz bileşenleri
+## UI components
 
-| Bileşen | Kütüphane |
+| Component | Library |
 | --- | --- |
-| Sekmeler, anahtar, ipucu | Radix UI |
-| Sayfa ve liste animasyonları, alarm girişi | Motion |
-| İkonlar (kalın ağırlık) | Phosphor Icons |
-| Bildirimler | Sonner |
-| Geri sayım ve istatistik rakamları | NumberFlow |
+| Tabs, switches, tooltips | Radix UI |
+| Page and list animations, alarm entrance | Motion |
+| Icons (bold weight) | Phosphor Icons |
+| Toasts | Sonner |
+| Countdown and statistic digits | NumberFlow |
 
-Tasarım değişkenleri `frontend/src/styles.css` başındaki `:root` ve `.tone-night` bloklarındadır.
+Design tokens are in the `:root` and `.tone-night` blocks at the top of `frontend/src/styles.css`.
